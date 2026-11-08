@@ -1,0 +1,13 @@
+# =====================================================
+# docker-compose.yml (non utilise — MLflow tourne en Python local)
+# =====================================================
+# Ce fichier est conserve comme reference.
+# MLflow est maintenant lance directement avec Python local :
+#
+#   pip install mlflow
+#   mlflow server --backend-store-uri sqlite:///mlflow_store/mlflow.db \
+#                 --default-artifact-root ./mlflow_artifacts \
+#                 --host 0.0.0.0 --port 5000
+#
+# Ou double-cliquez sur : scripts/start_mlflow_server.bat
+# =====================================================

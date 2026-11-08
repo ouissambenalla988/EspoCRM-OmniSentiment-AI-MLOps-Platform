@@ -1,0 +1,70 @@
+# ============================================================
+# OmniSentiment ABSA — Configuration
+# ============================================================
+
+project:
+  name: "OmniSentiment-ABSA"
+  version: "1.0.0"
+  description: "Aspect-Based Sentiment Analysis with DistilBERT & MLflow"
+
+# ---- Data --------------------------------------------------
+data:
+  semeval_dir: "data/semeval2014"
+  amazon_dir: "data/amazon_reviews"
+  amazon_dataset: "McAuley-Lab/Amazon-Reviews-2023"
+  amazon_category: "All_Beauty"
+  amazon_max_samples: 5000
+  test_size: 0.2
+  val_size: 0.1
+  random_seed: 42
+
+# ---- Model -------------------------------------------------
+model:
+  backbone: "distilbert-base-uncased"
+  max_length: 128
+
+  ate:                        # Aspect Term Extraction
+    num_labels: 3             # O, B-ASP, I-ASP
+    label2id:
+      O: 0
+      B-ASP: 1
+      I-ASP: 2
+    dropout: 0.1
+
+  asc:                        # Aspect Sentiment Classification
+    num_labels: 3             # positive, neutral, negative
+    label2id:
+      positive: 0
+      neutral: 1
+      negative: 2
+    dropout: 0.1
+
+# ---- Training ----------------------------------------------
+training:
+  ate:
+    epochs: 10
+    batch_size: 16
+    learning_rate: 2.0e-5
+    weight_decay: 0.01
+    warmup_ratio: 0.1
+    max_grad_norm: 1.0
+
+  asc:
+    epochs: 10
+    batch_size: 16
+    learning_rate: 2.0e-5
+    weight_decay: 0.01
+    warmup_ratio: 0.1
+    max_grad_norm: 1.0
+
+# ---- MLflow ------------------------------------------------
+mlflow:
+  tracking_uri: "mlruns"
+  experiment_name: "ABSA-DistilBERT"
+  ate_model_name: "absa-ate-distilbert"
+  asc_model_name: "absa-asc-distilbert"
+
+# ---- Inference ---------------------------------------------
+inference:
+  device: "auto"              # auto | cpu | cuda
+  batch_size: 32
