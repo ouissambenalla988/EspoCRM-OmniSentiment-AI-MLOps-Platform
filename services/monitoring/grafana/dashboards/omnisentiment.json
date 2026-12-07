@@ -1,0 +1,204 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "title": "Modele ABSA",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [{"options":{"0":{"text":"OFF","color":"red"},"1":{"text":"ON","color":"green"}},"type":"value"}],
+          "thresholds": { "steps": [{"color":"red","value":null},{"color":"green","value":1}] }
+        },
+        "overrides": []
+      },
+      "targets": [{ "expr": "absa_model_loaded", "legendFormat": "Status" }]
+    },
+    {
+      "title": "Total Requetes ABSA",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 3, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{"color":"blue","value":null}] } }, "overrides": [] },
+      "targets": [{ "expr": "absa_requests_total", "legendFormat": "Requetes" }]
+    },
+    {
+      "title": "Messages Kafka Consommes",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{"color":"purple","value":null}] } }, "overrides": [] },
+      "targets": [{ "expr": "kafka_messages_consumed_total", "legendFormat": "Messages" }]
+    },
+    {
+      "title": "Tickets EspoCRM",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 9, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{"color":"orange","value":null}] } }, "overrides": [] },
+      "targets": [{ "expr": "espocrm_tickets_created_total", "legendFormat": "Tickets" }]
+    },
+    {
+      "title": "Total Aspects Extraits",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{"color":"green","value":null}] } }, "overrides": [] },
+      "targets": [{ "expr": "sum(absa_aspects_total)", "legendFormat": "Aspects" }]
+    },
+    {
+      "title": "Erreurs Consumer",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 15, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "thresholds" }, "thresholds": { "steps": [{"color":"green","value":null},{"color":"red","value":1}] } },
+        "overrides": []
+      },
+      "targets": [{ "expr": "kafka_messages_error_total", "legendFormat": "Erreurs" }]
+    },
+    {
+      "title": "Latence Moyenne ABSA (p50)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s", "color": { "mode": "thresholds" }, "thresholds": { "steps": [{"color":"green","value":null},{"color":"yellow","value":1},{"color":"red","value":5}] } }, "overrides": [] },
+      "targets": [{ "expr": "histogram_quantile(0.50, rate(absa_inference_seconds_bucket[5m]))", "legendFormat": "p50" }]
+    },
+    {
+      "title": "Inference Latency ABSA (p50 / p95 / p99)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "s", "custom": { "lineWidth": 2, "fillOpacity": 10 } },
+        "overrides": [
+          { "matcher": {"id":"byName","options":"p50"}, "properties": [{"id":"color","value":{"fixedColor":"green","mode":"fixed"}}] },
+          { "matcher": {"id":"byName","options":"p95"}, "properties": [{"id":"color","value":{"fixedColor":"yellow","mode":"fixed"}}] },
+          { "matcher": {"id":"byName","options":"p99"}, "properties": [{"id":"color","value":{"fixedColor":"red","mode":"fixed"}}] }
+        ]
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean","max"] } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, rate(absa_inference_seconds_bucket[5m]))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, rate(absa_inference_seconds_bucket[5m]))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, rate(absa_inference_seconds_bucket[5m]))", "legendFormat": "p99" }
+      ]
+    },
+    {
+      "title": "Debit (requetes/sec)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "reqps", "custom": { "lineWidth": 2, "fillOpacity": 15 } },
+        "overrides": [
+          { "matcher": {"id":"byName","options":"ABSA req/s"}, "properties": [{"id":"color","value":{"fixedColor":"blue","mode":"fixed"}}] },
+          { "matcher": {"id":"byName","options":"Kafka msg/s"}, "properties": [{"id":"color","value":{"fixedColor":"purple","mode":"fixed"}}] }
+        ]
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean","max"] } },
+      "targets": [
+        { "expr": "rate(absa_requests_total[5m])", "legendFormat": "ABSA req/s" },
+        { "expr": "rate(kafka_messages_consumed_total[5m])", "legendFormat": "Kafka msg/s" }
+      ]
+    },
+    {
+      "title": "Sentiment Distribution",
+      "type": "piechart",
+      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "options": { "legend": { "displayMode": "table", "placement": "right", "values": ["value","percent"] } },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          { "matcher": {"id":"byName","options":"positive"}, "properties": [{"id":"color","value":{"fixedColor":"green","mode":"fixed"}}] },
+          { "matcher": {"id":"byName","options":"neutral"}, "properties": [{"id":"color","value":{"fixedColor":"yellow","mode":"fixed"}}] },
+          { "matcher": {"id":"byName","options":"negative"}, "properties": [{"id":"color","value":{"fixedColor":"red","mode":"fixed"}}] }
+        ]
+      },
+      "targets": [{ "expr": "absa_aspects_total", "legendFormat": "{{sentiment}}" }]
+    },
+    {
+      "title": "ATE Latency (Aspect Extraction)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 9, "x": 6, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "s", "custom": { "lineWidth": 2, "fillOpacity": 10 } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean","max"] } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, rate(absa_ate_seconds_bucket[5m]))", "legendFormat": "ATE p50" },
+        { "expr": "histogram_quantile(0.95, rate(absa_ate_seconds_bucket[5m]))", "legendFormat": "ATE p95" }
+      ]
+    },
+    {
+      "title": "ASC Latency (Sentiment Classification)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 9, "x": 15, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "s", "custom": { "lineWidth": 2, "fillOpacity": 10 } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean","max"] } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, rate(absa_asc_seconds_bucket[5m]))", "legendFormat": "ASC p50" },
+        { "expr": "histogram_quantile(0.95, rate(absa_asc_seconds_bucket[5m]))", "legendFormat": "ASC p95" }
+      ]
+    },
+    {
+      "title": "Temps traitement end-to-end Kafka (p95)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "unit": "s", "custom": { "lineWidth": 2, "fillOpacity": 15 } },
+        "overrides": []
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["mean","max"] } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, rate(kafka_message_processing_seconds_bucket[5m]))", "legendFormat": "e2e p50" },
+        { "expr": "histogram_quantile(0.95, rate(kafka_message_processing_seconds_bucket[5m]))", "legendFormat": "e2e p95" }
+      ]
+    },
+    {
+      "title": "Aspects par sentiment (cumul)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 20, "stacking": { "mode": "normal" } } },
+        "overrides": [
+          { "matcher": {"id":"byName","options":"positive"}, "properties": [{"id":"color","value":{"fixedColor":"green","mode":"fixed"}}] },
+          { "matcher": {"id":"byName","options":"neutral"}, "properties": [{"id":"color","value":{"fixedColor":"yellow","mode":"fixed"}}] },
+          { "matcher": {"id":"byName","options":"negative"}, "properties": [{"id":"color","value":{"fixedColor":"red","mode":"fixed"}}] }
+        ]
+      },
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] } },
+      "targets": [
+        { "expr": "absa_aspects_total{sentiment=\"positive\"}", "legendFormat": "positive" },
+        { "expr": "absa_aspects_total{sentiment=\"neutral\"}", "legendFormat": "neutral" },
+        { "expr": "absa_aspects_total{sentiment=\"negative\"}", "legendFormat": "negative" }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["omnisentiment", "absa", "mlops"],
+  "templating": { "list": [] },
+  "time": { "from": "now-30m", "to": "now" },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "OmniSentiment — ABSA Pipeline",
+  "uid": "omnisentiment-absa",
+  "version": 2
+}

@@ -1,0 +1,102 @@
+% ================= REMERCIEMENTS =================
+\chapter*{Remerciements}
+\addcontentsline{toc}{chapter}{Remerciements}
+\markboth{Remerciements}{}
+
+Au terme de ce projet d'expertise, nous tenons à exprimer notre profonde gratitude à
+toutes les personnes qui ont contribué, de près ou de loin, à son aboutissement.
+
+Nous adressons nos remerciements les plus sincères à nos encadrants, \textbf{Pr. HOSNI} et
+\textbf{Pr. ELOUH}, pour la confiance qu'ils nous ont accordée en nous confiant ce sujet,
+pour la qualité de leur encadrement et pour la pertinence de leurs remarques tout au long
+de ce travail. Leurs conseils méthodologiques nous ont permis de structurer une démarche
+rigoureuse, depuis la formulation de la problématique jusqu'à la validation expérimentale
+de la plateforme.
+
+Nous remercions également le corps professoral de l'\textbf{École Nationale Supérieure
+d'Arts et Métiers de Meknès} pour la formation solide dispensée durant notre cursus, qui
+nous a dotés des fondements théoriques et pratiques indispensables à la réalisation d'un
+projet de cette envergure, à l'intersection de l'ingénierie des données, de l'apprentissage
+profond et du génie logiciel.
+
+Nos remerciements vont enfin à nos familles et à nos camarades de promotion pour leur
+soutien constant et leurs encouragements.
+
+\newpage
+
+% ================= RESUME =================
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+\markboth{Résumé}{}
+
+Les équipes du service client utilisant un CRM sont confrontées à des volumes croissants
+de messages entrants multicanaux : courriels, conversations instantanées, tickets et
+réseaux sociaux. En l'absence d'une analyse automatisée de l'urgence et de la tonalité,
+les clients insatisfaits et les situations critiques restent noyés dans des files d'attente
+génériques, ce qui dégrade le délai de prise en charge et, in fine, la satisfaction client.
+
+Ce projet propose \textbf{OmniSentiment}, une plateforme Data Engineering et MLOps temps
+réel répondant à cette problématique. Elle repose sur une analyse de sentiment \emph{par
+aspect} (ABSA, \textit{Aspect-Based Sentiment Analysis}), nettement plus fine qu'une
+polarité globale ou qu'une approche lexicale déterministe de type VADER : au lieu de
+qualifier un message d'un seul score, le système identifie chaque entité évoquée par le
+client (l'autonomie, la livraison, le service après-vente) et lui attribue un sentiment
+propre.
+
+L'architecture s'articule en deux volets. Le premier, \emph{hors ligne}, couvre la collecte
+des données, le réglage fin de deux modèles DistilBERT sur GPU Google Colab et le suivi
+des expérimentations dans MLflow. Le second, \emph{en ligne}, met en œuvre une chaîne de
+traitement en flux : un injecteur Python alimente en rafale un cluster Apache Kafka en mode
+KRaft, un microservice FastAPI consomme ces événements et exécute le pipeline ABSA
+(extraction des aspects puis classification du sentiment), et un consommateur déclenche la
+création de tickets dans EspoCRM via son API REST, avec une priorité calculée à partir de
+la sévérité des aspects négatifs détectés. L'ensemble est instrumenté par Prometheus et
+visualisé dans Grafana, et déployé sous forme de huit conteneurs orchestrés par Docker
+Compose.
+
+Les résultats obtenus sur le jeu de test SemEval~2014 atteignent un score F1 de
+\textbf{0{,}827} pour l'extraction d'aspects et une exactitude de \textbf{0{,}820} pour la
+classification du sentiment. La validation de bout en bout confirme la fonctionnalité de la
+chaîne complète, avec une latence médiane d'inférence de l'ordre de la seconde sur CPU et
+un taux d'erreur nul sur les messages traités.
+
+\vspace{0.6cm}
+\noindent\textbf{Mots-clés :} Analyse de sentiment par aspect, DistilBERT, Transformers,
+Apache Kafka, MLOps, MLflow, FastAPI, EspoCRM, microservices, Prometheus, Grafana, Docker.
+
+\newpage
+
+% ================= ABSTRACT =================
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\markboth{Abstract}{}
+
+Customer support teams relying on a CRM face growing volumes of incoming multichannel
+messages: emails, chats, tickets and social media. Without automated urgency and tone
+analysis, dissatisfied customers and critical situations remain buried in generic queues,
+degrading response time and ultimately customer satisfaction.
+
+This project introduces \textbf{OmniSentiment}, a real-time Data Engineering and MLOps
+platform addressing this issue. It builds on \emph{aspect-based sentiment analysis} (ABSA),
+substantially finer-grained than a global polarity score or a deterministic lexicon-based
+approach such as VADER: instead of labelling a whole message, the system identifies every
+entity the customer refers to (battery life, delivery, after-sales service) and assigns a
+sentiment to each one.
+
+The architecture is twofold. The \emph{offline} part covers data collection, fine-tuning of
+two DistilBERT models on a Google Colab GPU, and experiment tracking in MLflow. The
+\emph{online} part implements a streaming pipeline: a Python injector continuously feeds an
+Apache Kafka cluster running in KRaft mode, a FastAPI microservice consumes these events and
+runs the ABSA pipeline (aspect term extraction followed by sentiment classification), and a
+consumer creates tickets in EspoCRM through its REST API, with a priority derived from the
+severity of the detected negative aspects. The whole system is instrumented with Prometheus,
+visualised in Grafana, and deployed as eight containers orchestrated by Docker Compose.
+
+Results on the SemEval~2014 test set reach an F1 score of \textbf{0.827} for aspect
+extraction and an accuracy of \textbf{0.820} for sentiment classification. End-to-end
+validation confirms the full chain is operational, with a median inference latency in the
+order of one second on CPU and a zero error rate on processed messages.
+
+\vspace{0.6cm}
+\noindent\textbf{Keywords:} Aspect-Based Sentiment Analysis, DistilBERT, Transformers,
+Apache Kafka, MLOps, MLflow, FastAPI, EspoCRM, microservices, Prometheus, Grafana, Docker.

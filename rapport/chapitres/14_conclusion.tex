@@ -1,0 +1,43 @@
+\chapter*{Conclusion générale}
+\addcontentsline{toc}{chapter}{Conclusion générale}
+\markboth{Conclusion générale}{}
+
+Ce projet visait à doter un service client d'un dispositif capable de qualifier
+automatiquement, en temps réel et avec une granularité fine, l'urgence et la tonalité des
+messages entrants. La plateforme OmniSentiment répond à cet objectif par une chaîne
+complète allant de la donnée brute jusqu'à l'action métier.
+
+Sur le plan de l'apprentissage, le réglage fin de deux modèles DistilBERT sur GPU Google
+Colab a conduit à un score F1 de \textbf{0{,}827} en extraction d'aspects et à une
+exactitude de \textbf{0{,}820} en classification du sentiment, l'une et l'autre très
+au-dessus des seuils de promotion fixés. Ces résultats ont été obtenus à l'issue d'une
+démarche itérative en quatre générations, intégralement tracée dans MLflow : c'est
+précisément cette traçabilité qui a permis d'identifier le surapprentissage de la
+troisième génération et de concevoir la configuration finale.
+
+Sur le plan architectural, la plateforme assemble huit services conteneurisés autour d'un
+bus Apache Kafka en mode KRaft. La validation de bout en bout a confirmé le fonctionnement
+de la chaîne complète : les avis injectés sont consommés, analysés, filtrés, et les
+situations critiques donnent lieu à la création d'un ticket EspoCRM assorti d'une priorité
+calculée, sans aucune erreur de traitement. Le taux de filtrage mesuré, proche de deux
+tiers, quantifie directement l'allègement apporté à la file du support.
+
+Le choix du découplage par bus d'événements s'est révélé particulièrement pertinent. Le
+différentiel observé entre la cadence d'injection et la capacité d'inférence sur CPU, qui
+aurait provoqué blocage ou perte dans une architecture synchrone, se traduit ici par une
+simple accumulation temporaire absorbée par le journal Kafka.
+
+Le travail présente des limites assumées, dont la principale concerne la latence
+systémique. Correctement instrumentée par un histogramme dédié, elle n'a pas fait l'objet
+d'un travail d'optimisation : le traitement par lots des paires phrase--aspect, identifié
+comme la piste la plus prometteuse, permettrait un gain d'un ordre de grandeur sans
+modification de l'architecture. S'y ajoutent le décalage de domaine entre le corpus
+d'entraînement et les avis traités, ainsi que l'absence de redondance des services.
+
+Au-delà du livrable, ce projet aura constitué une confrontation concrète à la réalité de
+l'ingénierie des systèmes d'apprentissage : un modèle performant ne vaut que par la chaîne
+qui l'alimente, le déploie, le surveille et l'intègre à un processus métier. Les
+difficultés les plus consommatrices de temps n'ont d'ailleurs pas été d'ordre algorithmique
+--- connectivité entre Colab et le poste local, installation hors ligne des dépendances,
+ordonnancement du démarrage des conteneurs --- ce qui illustre la distance séparant un
+carnet de notes expérimental d'un système opérationnel.

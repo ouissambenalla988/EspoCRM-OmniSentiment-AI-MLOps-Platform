@@ -1,0 +1,214 @@
+\chapter{Déploiement, résultats et validation}
+\label{chap:resultats}
+
+\section{Procédure de déploiement}
+
+L'ensemble de la plateforme se déploie en deux commandes depuis un poste disposant de
+Docker.
+
+\begin{lstlisting}[caption={Déploiement de la plateforme}]
+cp .env.example .env     # renseigner les mots de passe et la cle API EspoCRM
+docker compose up -d
+\end{lstlisting}
+
+Le premier démarrage est sensiblement plus long que les suivants, en raison de
+l'installation des 49~roues Python dans le volume de l'environnement virtuel et du
+chargement initial des modèles.
+
+\figimg{docker_ps.png}{0.95}{État des huit conteneurs après déploiement}{dockerps}
+
+\section{Validation de bout en bout}
+
+\subsection{Protocole}
+
+La validation a consisté à démarrer la plateforme complète, laisser l'injecteur produire
+pendant plusieurs minutes, puis vérifier à chaque maillon que le traitement s'était
+déroulé comme attendu.
+
+\subsection{État des services}
+
+\begin{lstlisting}[caption={État des conteneurs après démarrage}]
+NAME                   STATUS
+omni-kafka             Up (healthy)
+omni-mariadb           Up (healthy)
+omni-espocrm           Up (healthy)
+omni-fastapi-absa      Up (healthy)
+omni-prometheus        Up
+omni-grafana           Up
+omni-producer          Up
+omni-consumer-python   Up
+\end{lstlisting}
+
+Les quatre services dotés d'un contrôle de santé sont tous déclarés \texttt{healthy}, ce
+qui atteste que la séquence de démarrage ordonnée a abouti.
+
+\subsection{Contrôles réalisés}
+
+\begin{table}[htbp]
+\centering
+\caption{Résultats des contrôles de bout en bout}
+\label{tab:validation}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.6cm}X>{\raggedright\arraybackslash}p{1.8cm}}
+\toprule
+\textbf{Contrôle} & \textbf{Résultat observé} & \textbf{Verdict} \\
+\midrule
+Disponibilité de l'API ABSA & \texttt{\{"status":"ok","model":"absa-distilbert"\}} & \textcolor{vert}{\textbf{OK}} \\
+Chargement des modèles & ATE et ASC chargés depuis \texttt{/app/models/} & \textcolor{vert}{\textbf{OK}} \\
+Injection vers Kafka & 70 avis émis en 7 cycles & \textcolor{vert}{\textbf{OK}} \\
+Consommation des messages & 27 messages lus, 0 erreur & \textcolor{vert}{\textbf{OK}} \\
+Création de tickets & 9 tickets créés dans EspoCRM & \textcolor{vert}{\textbf{OK}} \\
+Cibles Prometheus & \texttt{fastapi-absa} et \texttt{consumer-python} actives & \textcolor{vert}{\textbf{OK}} \\
+Tableau de bord Grafana & Accessible, panneaux alimentés & \textcolor{vert}{\textbf{OK}} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Trace d'exécution complète}
+
+L'extrait suivant, issu du journal du consommateur, documente le parcours intégral de
+plusieurs avis.
+
+\begin{lstlisting}[caption={Journal du consommateur lors de la validation}]
+[CONSUMER] Review recue: B07XLX24YH_5237 - "I usually do not use ear buds..."
+[CONSUMER] ABSA terminee pour B07XLX24YH_5237: 24 aspects
+[CONSUMER] Review B07XLX24YH_5237: 5 aspects negatifs, creation ticket EspoCRM...
+[CONSUMER] Ticket EspoCRM cree (priorite: Urgent) pour review B07XLX24YH_5237
+
+[CONSUMER] Review recue: B07FZ8S74R_4471 - "This was a very easy set up..."
+[CONSUMER] ABSA terminee pour B07FZ8S74R_4471: 2 aspects
+[CONSUMER] Aucun aspect negatif pour review B07FZ8S74R_4471 - pas de ticket
+
+[CONSUMER] ABSA terminee pour B00DQGIIM2_6892: 1 aspects
+[CONSUMER] Review B00DQGIIM2_6892: 1 aspects negatifs, creation ticket EspoCRM...
+[CONSUMER] Ticket EspoCRM cree (priorite: High) pour review B00DQGIIM2_6892
+\end{lstlisting}
+
+Ces trois cas illustrent les trois comportements attendus du système : un avis très
+négatif produisant un ticket \texttt{Urgent}, un avis positif correctement écarté, et un
+avis à grief unique produisant un ticket \texttt{High}.
+
+\section{Mesures de performance}
+
+\subsection{Métriques relevées}
+
+\begin{lstlisting}[caption={Relevé des compteurs Prometheus}]
+kafka_messages_consumed_total     27.0
+kafka_messages_error_total         0.0
+espocrm_tickets_created_total      9.0
+\end{lstlisting}
+
+\begin{table}[htbp]
+\centering
+\caption{Synthèse des mesures de la session de validation}
+\label{tab:mesures}
+\begin{tabular}{lcl}
+\toprule
+\textbf{Indicateur} & \textbf{Valeur} & \textbf{Commentaire} \\
+\midrule
+Messages injectés & 70 & 7 cycles de 10 avis \\
+Messages consommés & 27 & Traitement en cours au relevé \\
+Erreurs de traitement & \textbf{0} & Taux d'erreur nul \\
+Tickets créés & 9 & Sur 27 avis analysés \\
+Taux de filtrage & \textbf{66{,}7~\%} & Avis sans aspect négatif \\
+Latence par avis & 0{,}3 à 10 s & Fonction du nombre d'aspects \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Analyse de la latence}
+
+La dispersion des latences observées, de 0{,}3 à 10~secondes, s'explique directement par
+la formule de complexité établie au chapitre~7. Les deux cas extrêmes relevés dans le
+journal l'illustrent :
+
+\begin{table}[htbp]
+\centering
+\caption{Décomposition de la latence sur deux avis réels}
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Avis} & \textbf{Aspects extraits} & \textbf{Inférences} & \textbf{Durée} \\
+\midrule
+\texttt{B07V3NVRMY\_5542} & 2  & $\sim$3  & 0{,}70 s \\
+\texttt{B07XLX24YH\_5237} & 24 & $\sim$30 & 10{,}29 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le rapport entre les durées (environ 15) est cohérent avec le rapport entre les nombres
+d'inférences (environ 10), l'écart résiduel correspondant aux coûts fixes de segmentation
+et de sérialisation.
+
+\remarque{Ces mesures ont été réalisées sur \textbf{CPU}, dans un conteneur disposant de
+ressources limitées et sans accélérateur matériel. Une inférence sur GPU, ou un traitement
+par lots regroupant plusieurs paires phrase--aspect en un seul passage, réduirait cette
+latence d'un ordre de grandeur. Les deux pistes sont développées dans les perspectives.}
+
+\subsection{Le différentiel producteur--consommateur}
+
+L'injecteur émet un message par seconde tandis que le consommateur en traite environ un
+toutes les deux secondes en moyenne. Ce différentiel engendre une accumulation
+progressive de retard (\textit{lag}) dans le journal Kafka.
+
+Loin de constituer un défaut, ce comportement \textbf{valide le choix architectural du
+découplage}. Dans une architecture synchrone, où l'injecteur appellerait directement le
+microservice, deux issues seraient possibles : soit l'injecteur se bloquerait en attente,
+soit les messages excédentaires seraient perdus. Ici, le bus absorbe l'écart, aucun
+message n'est perdu et le système se résorbe naturellement dès que la production cesse.
+
+Pour une démonstration bornée, il suffit de fixer \texttt{PRODUCER\_MAX\_MESSAGES}
+à 50 et \texttt{PRODUCER\_DELAY\_SECONDS} à 30 dans le fichier \texttt{.env}, puis de
+relancer le seul service injecteur.
+
+
+\section{Difficultés rencontrées et résolution}
+
+Le tableau suivant recense les principaux obstacles techniques rencontrés ainsi que les
+solutions retenues. Leur documentation fait partie intégrante du retour d'expérience.
+
+\begin{table}[htbp]
+\centering
+\caption{Difficultés rencontrées et solutions apportées}
+\label{tab:difficultes}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm}XX}
+\toprule
+\textbf{Difficulté} & \textbf{Analyse} & \textbf{Solution} \\
+\midrule
+Colab sans accès au \texttt{localhost} du poste & Réseaux disjoints entre Google et la machine locale & Tunnel Cloudflare exposant le serveur MLflow \\
+Échec des téléchargements PyPI depuis Docker & Expiration de délai sur la roue PyTorch ($\sim$200 Mo) & Téléchargement préalable des roues depuis l'hôte, installation \texttt{--no-index} \\
+Surapprentissage d'ATE en v3 & 25 époques sans arrêt anticipé; perte de validation multipliée par 4 & Arrêt anticipé avec patience 3 et restauration de la meilleure époque \\
+Classe neutre mal prédite & Forte sous-représentation dans SemEval & Pondération des classes et lissage des étiquettes \\
+Montages Docker obsolètes & Conteneurs anciens conservant d'anciens chemins; dossiers vides recréés & Recréation complète des conteneurs après réorganisation \\
+Démarrage prématuré du consommateur & Microservice non prêt malgré le conteneur démarré & \texttt{healthcheck} avec \texttt{start\_period} de 180 s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Synthèse de l'atteinte des objectifs}
+
+\begin{table}[htbp]
+\centering
+\caption{Atteinte des objectifs fixés}
+\label{tab:objectifs}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{1.8cm}X}
+\toprule
+\textbf{Objectif} & \textbf{Statut} & \textbf{Élément de preuve} \\
+\midrule
+Analyse ABSA fine & \textcolor{vert}{\textbf{Atteint}} & F1 ATE $=0{,}827$; exactitude ASC $=0{,}820$ \\
+Traitement en flux & \textcolor{vert}{\textbf{Atteint}} & Kafka KRaft opérationnel, 0 perte de message \\
+Industrialisation MLOps & \textcolor{vert}{\textbf{Atteint}} & 8 exécutions tracées, 2 modèles en \textit{Production} \\
+Intégration CRM & \textcolor{vert}{\textbf{Atteint}} & Tickets créés avec priorité calculée \\
+Observabilité & \textcolor{vert}{\textbf{Atteint}} & 10 métriques, 14 panneaux Grafana \\
+Latence systémique & \textcolor{orange}{\textbf{Partiel}} & Mesurée et instrumentée, mais non optimisée (CPU) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La latence systémique constitue le seul objectif partiellement atteint. Elle est
+correctement \emph{instrumentée} --- l'histogramme
+\texttt{kafka\_message\_processing\_seconds} la mesure précisément --- mais n'a pas fait
+l'objet d'un travail d'optimisation, faute de temps et d'accès à un accélérateur matériel
+dans l'environnement de déploiement.

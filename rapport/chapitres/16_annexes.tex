@@ -1,0 +1,88 @@
+\appendix
+\chapter{Annexes}
+
+\section{Fichier de configuration d'environnement}
+
+\begin{lstlisting}[caption={Contenu de \texttt{.env.example}}]
+KAFKA_BROKER=kafka:9092
+KAFKA_TOPIC=amazon-reviews
+KAFKA_GROUP_ID=omnisentiment-consumer
+
+FASTAPI_HOST=fastapi-absa
+FASTAPI_PORT=8000
+HF_ATE_MODEL=Ouissam12/absa-distilbert-ate
+HF_ASC_MODEL=Ouissam12/absa-distilbert-asc
+
+ESPOCRM_URL=http://espocrm:80
+ESPOCRM_API_KEY=<votre-cle-api-espocrm>
+
+MYSQL_DATABASE=espocrm
+MYSQL_USER=espocrm
+MYSQL_PASSWORD=<mot-de-passe>
+MYSQL_ROOT_PASSWORD=<mot-de-passe-root>
+
+GF_SECURITY_ADMIN_USER=admin
+GF_SECURITY_ADMIN_PASSWORD=<mot-de-passe>
+
+PRODUCER_BATCH_SIZE=10
+PRODUCER_DELAY_SECONDS=10
+PRODUCER_MAX_MESSAGES=0        # 0 = illimite
+\end{lstlisting}
+
+\section{Commandes utiles}
+
+\begin{table}[htbp]
+\centering
+\caption{Commandes d'exploitation de la plateforme}
+\small
+\begin{tabularx}{\textwidth}{>{\ttfamily\footnotesize\raggedright\arraybackslash}p{7.4cm}X}
+\toprule
+\textnormal{\textbf{Commande}} & \textbf{Effet} \\
+\midrule
+docker compose up -d & Démarre les huit services \\
+docker compose ps & Affiche l'état et la santé des conteneurs \\
+docker compose logs -f fastapi-absa & Suit le journal du microservice ABSA \\
+docker compose logs -f consumer-python & Suit le journal du consommateur \\
+docker compose build producer-python consumer-python & Reconstruit les images applicatives \\
+docker compose stop & Arrête les services sans les supprimer \\
+docker compose down & Supprime les conteneurs, conserve les volumes \\
+curl http://localhost:8000/health & Vérifie la disponibilité de l'API ABSA \\
+\midrule
+\textnormal{\textit{Volet apprentissage}} & \\
+ml{\textbackslash}scripts{\textbackslash}start\_mlflow\_server.bat & Démarre le serveur MLflow local \\
+ml{\textbackslash}scripts{\textbackslash}setup\_tunnel.bat & Ouvre le tunnel Cloudflare \\
+python ml/scripts/download\_data\_local.py & Vérifie les jeux de données locaux \\
+python ml/scripts/register\_from\_colab.py & Enregistre les modèles exportés depuis Colab \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Exemples d'analyse ABSA}
+
+\begin{table}[htbp]
+\centering
+\caption{Exemples de sorties du pipeline ABSA}
+\small
+\begin{tabularx}{\textwidth}{X>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.0cm}}
+\toprule
+\textbf{Texte d'entrée} & \textbf{Aspect} & \textbf{Sentiment} \\
+\midrule
+\multirow{2}{=}{\textit{The battery life is great but the screen is terrible}}
+  & battery life & positif \\
+  & screen & négatif \\
+\midrule
+\multirow{2}{=}{\textit{Good value for the price. The display is crisp but the speakers are tinny.}}
+  & display & positif \\
+  & speakers & négatif \\
+\midrule
+\multirow{3}{=}{\textit{The delivery was fast but the product arrived damaged. Customer service was unhelpful and rude.}}
+  & delivery & positif \\
+  & product & négatif \\
+  & customer service & négatif \\
+\midrule
+\textit{Amazing sound quality and the noise cancellation is perfect.}
+  & sound quality, noise cancellation & positif \\
+\bottomrule
+\end{tabularx}
+\end{table}
+

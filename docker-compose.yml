@@ -1,13 +1,229 @@
-# =====================================================
-# docker-compose.yml (non utilise — MLflow tourne en Python local)
-# =====================================================
-# Ce fichier est conserve comme reference.
-# MLflow est maintenant lance directement avec Python local :
-#
-#   pip install mlflow
-#   mlflow server --backend-store-uri sqlite:///mlflow_store/mlflow.db \
-#                 --default-artifact-root ./mlflow_artifacts \
-#                 --host 0.0.0.0 --port 5000
-#
-# Ou double-cliquez sur : scripts/start_mlflow_server.bat
-# =====================================================
+services:
+  # ==============================================================
+  # 1. KAFKA (KRaft mode - pas de Zookeeper)
+  # ==============================================================
+  kafka:
+    image: apache/kafka:latest
+    container_name: omni-kafka
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_RETENTION_HOURS: 168
+      CLUSTER_ID: omnisentiment-kafka-cluster-01
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - omnisentiment-net
+    healthcheck:
+      test: /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 || exit 1
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ==============================================================
+  # 2. MARIADB (backend pour EspoCRM)
+  # ==============================================================
+  mariadb:
+    image: mariadb:latest
+    container_name: omni-mariadb
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    networks:
+      - omnisentiment-net
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "root", "--password=${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ==============================================================
+  # 3. ESPOCRM (port 8888 pour eviter conflit avec 8080)
+  # ==============================================================
+  espocrm:
+    image: espocrm/espocrm:latest
+    container_name: omni-espocrm
+    ports:
+      - "8888:80"
+    environment:
+      ESPOCRM_DATABASE_HOST: mariadb
+      ESPOCRM_DATABASE_USER: ${MYSQL_USER}
+      ESPOCRM_DATABASE_PASSWORD: ${MYSQL_PASSWORD}
+      ESPOCRM_DATABASE_NAME: ${MYSQL_DATABASE}
+      ESPOCRM_ADMIN_USERNAME: admin
+      ESPOCRM_ADMIN_PASSWORD: admin123
+      ESPOCRM_SITE_URL: http://localhost:8888
+    volumes:
+      - espocrm-custom:/var/www/html/custom
+      - espocrm-data2:/var/www/html/data
+      - espocrm-client-custom:/var/www/html/client/custom
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - omnisentiment-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 90s
+
+  # ==============================================================
+  # 4. FASTAPI ABSA (volume venv avec wheels pre-installes)
+  # ==============================================================
+  fastapi-absa:
+    image: python:3.11-slim
+    container_name: omni-fastapi-absa
+    dns:
+      - 8.8.8.8
+      - 8.8.4.4
+    ports:
+      - "8000:8000"
+    environment:
+      HF_ATE_MODEL: ${HF_ATE_MODEL}
+      HF_ASC_MODEL: ${HF_ASC_MODEL}
+      HF_HOME: /app/models
+      VIRTUAL_ENV: /app/venv
+      PATH: /app/venv/bin:/usr/local/bin:/usr/bin:/bin
+    volumes:
+      - fastapi-venv:/app/venv
+      - ./services/absa-api/ate:/app/models/ate:ro
+      - ./services/absa-api/asc:/app/models/asc:ro
+      - ./services/absa-api/app:/app/app:ro
+      - ./services/absa-api/wheels:/app/wheels:ro
+    working_dir: /app
+    command: >
+      bash -c "
+        if [ ! -f /app/venv/bin/uvicorn ]; then
+          echo '==> Premier lancement: creation du venv...'
+          python -m venv /app/venv
+          echo '==> Installation depuis wheels locaux...'
+          /app/venv/bin/pip install --no-cache-dir --no-index --find-links /app/wheels/ /app/wheels/*.whl
+          echo '==> Installation terminee!'
+        fi
+        echo '==> Demarrage FastAPI ABSA...'
+        /app/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+      "
+    networks:
+      - omnisentiment-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 180s
+
+  # ==============================================================
+  # 5. PRODUCER PYTHON (lit Amazon reviews -> envoie a Kafka)
+  # ==============================================================
+  producer-python:
+    build:
+      context: ./services/producer
+      dockerfile: Dockerfile
+    container_name: omni-producer
+    environment:
+      KAFKA_BROKER: ${KAFKA_BROKER}
+      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      BATCH_SIZE: ${PRODUCER_BATCH_SIZE}
+      DELAY_SECONDS: ${PRODUCER_DELAY_SECONDS}
+      MAX_MESSAGES: ${PRODUCER_MAX_MESSAGES}
+    volumes:
+      - ./services/producer/data:/app/data:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - omnisentiment-net
+
+  # ==============================================================
+  # 6. CONSUMER PYTHON (Kafka -> FastAPI -> EspoCRM)
+  # ==============================================================
+  consumer-python:
+    build:
+      context: ./services/consumer
+      dockerfile: Dockerfile
+    container_name: omni-consumer-python
+    ports:
+      - "8081:8081"
+    environment:
+      KAFKA_BROKER: ${KAFKA_BROKER}
+      KAFKA_TOPIC: ${KAFKA_TOPIC}
+      KAFKA_GROUP_ID: ${KAFKA_GROUP_ID}
+      FASTAPI_URL: http://fastapi-absa:8000
+      ESPOCRM_URL: ${ESPOCRM_URL}
+      ESPOCRM_API_KEY: ${ESPOCRM_API_KEY}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      fastapi-absa:
+        condition: service_healthy
+      espocrm:
+        condition: service_healthy
+    networks:
+      - omnisentiment-net
+
+  # ==============================================================
+  # 7. PROMETHEUS
+  # ==============================================================
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: omni-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./services/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - omnisentiment-net
+
+  # ==============================================================
+  # 8. GRAFANA
+  # ==============================================================
+  grafana:
+    image: grafana/grafana:latest
+    container_name: omni-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./services/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./services/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - omnisentiment-net
+
+volumes:
+  kafka-data:
+  mariadb-data:
+  espocrm-custom:
+  espocrm-data2:
+  espocrm-client-custom:
+  fastapi-venv:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  omnisentiment-net:
+    driver: bridge

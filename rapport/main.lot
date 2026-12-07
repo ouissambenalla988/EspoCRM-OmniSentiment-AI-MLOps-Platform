@@ -1,0 +1,44 @@
+\babel@toc {french}{}\relax 
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {1.1}{\ignorespaces Étiquetage BIO d'une phrase annotée}}{4}{table.caption.9}%
+\contentsline {table}{\numberline {1.2}{\ignorespaces Comparatif des approches d'analyse de sentiment}}{5}{table.caption.10}%
+\contentsline {table}{\numberline {1.3}{\ignorespaces Pile technologique du projet}}{5}{table.caption.11}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {2.1}{\ignorespaces Rôle des deux corpus du projet}}{6}{table.caption.12}%
+\contentsline {table}{\numberline {2.2}{\ignorespaces Échantillon de repli versionné dans le dépôt}}{7}{table.caption.13}%
+\contentsline {table}{\numberline {2.3}{\ignorespaces Partitions du corpus d'entraînement (exécution finale)}}{7}{table.caption.14}%
+\contentsline {table}{\numberline {2.4}{\ignorespaces Caractéristiques du corpus d'exploitation}}{7}{table.caption.15}%
+\contentsline {table}{\numberline {2.5}{\ignorespaces Distribution des notes du corpus Amazon}}{8}{table.caption.16}%
+\contentsline {table}{\numberline {2.6}{\ignorespaces Poids de classe appliqués à la fonction de coût}}{9}{table.caption.17}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {3.1}{\ignorespaces Hyperparamètres des modèles de génération v4 (valeurs issues de MLflow)}}{12}{table.caption.19}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces Évolution des performances de validation entre générations}}{12}{table.caption.21}%
+\contentsline {table}{\numberline {3.3}{\ignorespaces Performances finales sur le jeu de test SemEval 2014}}{13}{table.caption.22}%
+\contentsline {table}{\numberline {3.4}{\ignorespaces Contenu d'un répertoire de modèle exporté}}{14}{table.caption.24}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {4.1}{\ignorespaces Inventaire des exécutions enregistrées dans la base MLflow}}{16}{table.caption.26}%
+\contentsline {table}{\numberline {4.2}{\ignorespaces État du registre de modèles MLflow}}{18}{table.caption.29}%
+\contentsline {table}{\numberline {4.3}{\ignorespaces Seuils de promotion vers le stade Production}}{18}{table.caption.30}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {5.1}{\ignorespaces Les huit services de la plateforme}}{20}{table.caption.33}%
+\contentsline {table}{\numberline {5.2}{\ignorespaces Graphe de dépendances au démarrage}}{22}{table.caption.34}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {6.1}{\ignorespaces Écouteurs Kafka selon l'origine du client}}{24}{table.caption.35}%
+\contentsline {table}{\numberline {6.2}{\ignorespaces Paramètres de l'injecteur}}{25}{table.caption.36}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {7.1}{\ignorespaces Points d'entrée du microservice ABSA}}{27}{table.caption.38}%
+\contentsline {table}{\numberline {7.2}{\ignorespaces Principales dépendances du microservice}}{31}{table.caption.40}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {8.1}{\ignorespaces Champs de l'entité \texttt {Case} renseignés}}{33}{table.caption.41}%
+\contentsline {table}{\numberline {8.2}{\ignorespaces Matrice de priorisation des tickets}}{34}{table.caption.42}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {9.1}{\ignorespaces Métriques exposées par la plateforme}}{38}{table.caption.47}%
+\contentsline {table}{\numberline {9.2}{\ignorespaces Panneaux du tableau de bord Grafana}}{39}{table.caption.48}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {10.1}{\ignorespaces Services exposés après déploiement}}{41}{table.caption.50}%
+\contentsline {table}{\numberline {10.2}{\ignorespaces Résultats des contrôles de bout en bout}}{42}{table.caption.52}%
+\contentsline {table}{\numberline {10.3}{\ignorespaces Synthèse des mesures de la session de validation}}{43}{table.caption.53}%
+\contentsline {table}{\numberline {10.4}{\ignorespaces Décomposition de la latence sur deux avis réels}}{43}{table.caption.54}%
+\contentsline {table}{\numberline {10.5}{\ignorespaces Difficultés rencontrées et solutions apportées}}{44}{table.caption.55}%
+\contentsline {table}{\numberline {10.6}{\ignorespaces Atteinte des objectifs fixés}}{44}{table.caption.56}%
+\addvspace {10\p@ }

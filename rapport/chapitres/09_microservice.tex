@@ -1,0 +1,229 @@
+\chapter{Microservice d'inférence ABSA}
+
+\section{Conception du service}
+
+Le microservice d'inférence est le cœur analytique de la plateforme. Développé avec
+FastAPI et servi par Uvicorn, il expose le pipeline ABSA sous forme d'une API REST
+indépendante de tout client particulier.
+
+FastAPI a été retenu pour trois propriétés : la validation automatique des entrées et
+sorties par des schémas Pydantic, la génération d'une documentation OpenAPI interactive
+sans effort de rédaction, et un support natif de l'asynchrone.
+
+\subsection{Points d'entrée exposés}
+
+\begin{table}[htbp]
+\centering
+\caption{Points d'entrée du microservice ABSA}
+\label{tab:endpoints}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{2.6cm}X}
+\toprule
+\textbf{Méthode} & \textbf{Chemin} & \textbf{Rôle} \\
+\midrule
+\texttt{POST} & \texttt{/analyze} & Analyse ABSA d'un avis unique \\
+\texttt{POST} & \texttt{/analyze/batch} & Analyse d'un lot d'avis \\
+\texttt{GET}  & \texttt{/health} & Contrôle de disponibilité \\
+\texttt{GET}  & \texttt{/metrics} & Exposition des métriques Prometheus \\
+\texttt{GET}  & \texttt{/docs} & Documentation interactive Swagger \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Chargement des modèles au démarrage}
+
+Les modèles sont chargés une seule fois, au démarrage de l'application, au moyen du
+gestionnaire de contexte \texttt{lifespan}. Ce choix est déterminant pour la latence :
+charger 530~Mo de poids à chaque requête serait rédhibitoire.
+
+\begin{lstlisting}[language=Python,caption={Chargement unique des modèles au démarrage}]
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    load_models()      # chargement unique des modeles ATE et ASC
+    yield
+
+app = FastAPI(
+    lifespan=lifespan,
+)
+
+Instrumentator().instrument(app).expose(app, endpoint="/metrics")
+\end{lstlisting}
+
+Les poids sont lus depuis des répertoires montés en lecture seule, et non copiés dans
+l'image :
+
+
+Ce découplage présente deux avantages : l'image Docker reste légère, et la mise à jour
+d'un modèle se réduit au remplacement d'un répertoire suivi d'un redémarrage du conteneur,
+sans reconstruction.
+
+\section{Le pipeline d'inférence en deux étapes}
+
+\subsection{Segmentation en phrases}
+
+Un avis Amazon comporte fréquemment plusieurs phrases, chacune pouvant évoquer des aspects
+distincts. Le texte est donc d'abord segmenté par une expression régulière exploitant une
+assertion arrière sur la ponctuation forte :
+
+\begin{lstlisting}[language=Python,caption={Segmentation du texte en phrases}]
+sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text) if s.strip()]
+if not sentences:
+    sentences = [text]
+\end{lstlisting}
+
+Cette segmentation joue un double rôle. Elle améliore la qualité de l'extraction, les
+modèles ayant été entraînés sur des phrases isolées de SemEval, et elle fournit à chaque
+aspect détecté sa phrase d'origine --- information reprise telle quelle dans la description
+du ticket, pour que l'agent de support dispose du contexte exact.
+
+\subsection{Étape 1 --- Extraction des aspects}
+
+Le texte est tokenisé en précisant \texttt{is\_split\_into\_words=True}, afin de conserver
+la correspondance entre mots et sous-tokens. Les étiquettes BIO prédites sont ensuite
+reconstituées en segments d'aspects.
+
+\begin{lstlisting}[language=Python,caption={Extraction des aspects et reconstruction BIO}]
+def _extract_aspects(sentence):
+    words = sentence.split()
+    with torch.no_grad():
+        logits = _ate_model(input_ids=enc["input_ids"],
+                            attention_mask=enc["attention_mask"])
+        preds = torch.argmax(logits, dim=-1)[0].cpu().tolist()
+
+    aspects, current, prev = [], [], None
+    for tidx, wid in enumerate(wids):
+            continue
+        label = ID2LABEL_ATE.get(preds[tidx], "O")
+        if label == "B-ASP":
+            if current: aspects.append(" ".join(current))
+            current = [words[wid]]
+        elif label == "I-ASP" and current:
+            current.append(words[wid])
+        else:
+            if current: aspects.append(" ".join(current))
+            current = []
+    if current: aspects.append(" ".join(current))
+\end{lstlisting}
+
+Trois détails d'implémentation méritent d'être soulignés. La condition
+\texttt{wid == prev} assure que seul le premier sous-token de chaque mot est considéré,
+conformément à la convention d'alignement retenue à l'entraînement. Le bloc
+\texttt{torch.no\_grad()} désactive le calcul du graphe de gradient, inutile en inférence
+et coûteux en mémoire. Enfin, l'appel \texttt{strip(".,!?;:")} élimine la ponctuation
+résiduelle accolée aux aspects extraits.
+
+\subsection{Étape 2 --- Classification du sentiment}
+
+Chaque aspect extrait est soumis au modèle ASC, conjointement à sa phrase d'origine. La
+fonction \textit{softmax} convertit les logits en distribution de probabilité, dont le
+maximum fournit à la fois l'étiquette prédite et son indice de confiance.
+
+\begin{lstlisting}[language=Python,caption={Classification du sentiment d'un aspect}]
+def _classify_sentiment(sentence, aspect):
+    enc = _tokenizer(sentence, aspect, padding="max_length", truncation=True,
+                     max_length=128, return_tensors="pt")
+    with torch.no_grad():
+        logits = _asc_model(input_ids=enc["input_ids"],
+                            attention_mask=enc["attention_mask"])
+        probs = F.softmax(logits, dim=-1)[0]
+    pid = torch.argmax(probs).item()
+    return ID2LABEL_ASC[pid], round(probs[pid].item(), 4)
+\end{lstlisting}
+
+L'appel \texttt{\_tokenizer(sentence, aspect, ...)} avec deux arguments positionnels
+produit automatiquement l'encodage de paire avec insertion du séparateur \texttt{[SEP]}.
+
+\subsection{Déduplication}
+
+Un même aspect peut être extrait plusieurs fois au sein d'une même phrase. Un ensemble de
+couples $(\text{phrase}, \text{aspect})$ déjà traités évite les classifications
+redondantes, ce qui réduit à la fois la latence et le bruit dans le ticket produit.
+
+
+\subsection{Complexité du pipeline}
+
+Pour un avis de $n$ phrases contenant en moyenne $k$ aspects par phrase, le nombre
+d'inférences s'élève à :
+
+\[
+  N_{\text{inférences}} = \underbrace{n}_{\text{appels ATE}} + \underbrace{n \times k}_{\text{appels ASC}}
+\]
+
+Cette relation explique la dispersion des latences mesurées. Un avis court sans aspect
+détecté coûte une seule inférence, tandis qu'un avis long et détaillé peut en requérir
+plusieurs dizaines --- un cas réel observé lors des essais a produit 24~aspects, soit
+environ 30~inférences successives.
+
+\section{Exemple d'utilisation}
+
+\begin{lstlisting}[caption={Requête d'analyse et réponse du service}]
+POST /analyze
+{
+  "text": "The battery life is great but the screen is terrible",
+  "review_id": "R001",
+}
+
+--> 200 OK
+{
+  "review_id": "R001",
+  "text": "The battery life is great but the screen is terrible",
+  "aspects": [
+    {"aspect": "battery life", "sentiment": "positive", "confidence": 0.9512,
+    {"aspect": "screen",       "sentiment": "negative", "confidence": 0.9134,
+  ]
+}
+\end{lstlisting}
+
+Cet exemple illustre l'apport central de l'ABSA : une même phrase produit deux verdicts
+opposés, là où une analyse globale aurait conclu à la neutralité.
+
+\figimg{swagger_absa.png}{0.95}{Documentation interactive Swagger du microservice ABSA}{swagger}
+
+\section{Construction hors ligne de l'environnement}
+
+\subsection{Le problème rencontré}
+
+La construction de l'image s'est heurtée à des difficultés d'accès au réseau depuis le
+démon Docker : les téléchargements de PyTorch, dont la roue pèse à elle seule près de
+200~Mo, échouaient de manière répétée par expiration de délai.
+
+\subsection{La solution adoptée}
+
+La stratégie retenue consiste à \textbf{dissocier le téléchargement de l'installation}.
+Les roues sont téléchargées une fois pour toutes depuis la machine hôte, qui dispose d'une
+connexion stable, en ciblant explicitement la plateforme Linux et la version de Python du
+conteneur.
+
+\begin{lstlisting}[caption={Téléchargement ciblé des roues depuis l'hôte}]
+pip download --dest wheels ^
+     --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 ^
+     --platform manylinux_2_28_x86_64 --platform linux_x86_64 ^
+     --python-version 311 --only-binary=:all: ^
+     "torch==2.4.1+cpu" --extra-index-url https://download.pytorch.org/whl/cpu
+\end{lstlisting}
+
+L'installation s'effectue ensuite intégralement hors ligne, l'option
+\texttt{--no-index} interdisant tout accès à PyPI :
+
+\begin{lstlisting}[caption={Installation hors ligne dans un environnement virtuel persistant}]
+command: >
+  bash -c "
+    if [ ! -f /app/venv/bin/uvicorn ]; then
+      echo '==> Premier lancement: creation du venv...'
+      python -m venv /app/venv
+      /app/venv/bin/pip install --no-cache-dir --no-index \
+            --find-links /app/wheels/ /app/wheels/*.whl
+    fi
+    /app/venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+  "
+\end{lstlisting}
+
+L'environnement virtuel est stocké dans un volume Docker nommé : l'installation des
+49~roues, qui prend plusieurs minutes, n'a lieu qu'au tout premier démarrage. Les
+redémarrages ultérieurs réutilisent le volume et sont quasi instantanés.
+
+\remarque{Cette approche apporte un bénéfice inattendu en matière de reproductibilité.
+Les versions installées sont figées par les fichiers de roues eux-mêmes, et non résolues
+dynamiquement par PyPI. La construction est donc déterministe et fonctionne intégralement
+hors connexion --- une propriété appréciable pour une démonstration.}
+

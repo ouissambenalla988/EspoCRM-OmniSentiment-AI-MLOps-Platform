@@ -1,0 +1,174 @@
+\chapter{Collecte et préparation des données}
+
+La qualité d'un système d'apprentissage supervisé est bornée par celle de ses données. Ce
+chapitre décrit les deux corpus mobilisés, leurs rôles respectifs et les traitements
+appliqués avant l'entraînement.
+
+\section{Une stratégie à deux corpus}
+
+Le projet repose sur une distinction nette entre \textbf{corpus d'entraînement} et
+\textbf{corpus d'exploitation}, motivée par une contrainte simple : l'ABSA supervisée exige
+des annotations au niveau du \emph{token} (quels mots forment un aspect) et au niveau de la
+\emph{paire} (quelle polarité pour quel aspect). Ce type d'annotation est coûteux et
+n'existe pas sur les avis Amazon bruts.
+
+\section{SemEval 2014 Task 4 : le corpus d'entraînement}
+
+\subsection{Présentation}
+
+SemEval 2014 Task 4 constitue la référence historique de la tâche ABSA. Il rassemble des
+avis en anglais sur deux domaines --- ordinateurs portables (\textit{Laptops}) et
+restaurants (\textit{Restaurants}) --- dans lesquels chaque terme d'aspect est délimité par
+ses positions de début et de fin dans la chaîne de caractères, et associé à une polarité.
+
+Le format retenu dans le projet est le suivant :
+
+\begin{lstlisting}[language=Python,caption={Structure d'un enregistrement SemEval annoté}]
+{
+  "text": "Boot time is super fast, around anywhere from 35 seconds to 1 minute.",
+  "aspects": [
+    {"term": "Boot time", "from": 0, "to": 9, "polarity": "positive"}
+  ]
+}
+\end{lstlisting}
+
+Les champs \texttt{from} et \texttt{to} sont essentiels : ils permettent de reconstruire
+mécaniquement les étiquettes BIO au niveau des tokens, en projetant les positions
+caractères sur la segmentation produite par le tokeniseur.
+
+\subsection{Chargement en cascade}
+
+Le corpus complet est chargé dans le carnet Colab au moyen d'une \textbf{stratégie de repli
+à trois niveaux}, qui garantit que l'entraînement démarre quelles que soient les conditions
+réseau :
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+  \item \textbf{PyABSA} --- la bibliothèque expose les jeux SemEval normalisés et constitue
+  la source principale, avec environ 6\,000 phrases annotées.
+  \item \textbf{HuggingFace Datasets} --- en cas d'indisponibilité de PyABSA, le corpus est
+  récupéré depuis le \textit{hub}.
+  \item \textbf{Échantillon embarqué} --- en dernier recours, deux fichiers JSON de
+  60~phrases au total, versionnés dans le dépôt sous \texttt{ml/data/semeval2014/},
+  permettent une exécution dégradée mais fonctionnelle.
+\end{enumerate}
+
+\remarque{Cet échantillon n'a pas vocation à entraîner un modèle exploitable : il sert de
+garde-fou pour que le carnet s'exécute de bout en bout même hors ligne. Les modèles livrés
+ont été entraînés sur le corpus complet chargé via PyABSA.}
+
+\subsection{Volumétrie effective de l'entraînement}
+
+Les partitions réellement utilisées lors de l'entraînement final, telles qu'enregistrées
+dans MLflow, sont rapportées ci-dessous. L'écart entre les deux tâches s'explique par leur
+nature : ATE travaille à la \emph{phrase} tandis qu'ASC travaille à la \emph{paire
+phrase--aspect}, et une phrase contenant trois aspects génère trois exemples ASC.
+
+\begin{table}[htbp]
+\centering
+\caption{Partitions du corpus d'entraînement (exécution finale)}
+\label{tab:partitions}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Tâche} & \textbf{Entraînement} & \textbf{Validation} & \textbf{Test} & \textbf{Total} \\
+\midrule
+ATE (phrases)            & 4\,156 & 461 & 1\,030 & 5\,647 \\
+ASC (paires phrase--aspect) & 6\,822 & 744 & 1\,758 & 9\,324 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Amazon Reviews 2023 : le corpus d'exploitation}
+
+\subsection{Présentation}
+
+Le jeu \texttt{McAuley-Lab/Amazon-Reviews-2023} rassemble des centaines de millions d'avis
+clients. Un sous-ensemble de la catégorie électronique a été extrait et versé dans le
+dépôt sous \chemin{services/producer/data/amazon_electronics_reviews.csv}, pour alimenter
+l'injecteur de charge.
+
+\subsection{Distribution des notes}
+
+La distribution des notes présente un net déséquilibre vers les évaluations positives,
+caractéristique des plateformes d'avis en ligne.
+
+\begin{table}[htbp]
+\centering
+\caption{Distribution des notes du corpus Amazon}
+\label{tab:ratings}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Note} & 1 & 2 & 3 & 4 & 5 & \textbf{Total} \\
+\midrule
+\textbf{Effectif} & 735 & 363 & 633 & 1\,537 & 6\,732 & 10\,000 \\
+\textbf{Part}     & 7{,}4~\% & 3{,}6~\% & 6{,}3~\% & 15{,}4~\% & 67{,}3~\% & 100~\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Deux observations en découlent. D'une part, seuls 11~\% des avis portent une note de 1 ou
+2~étoiles, ce qui correspond au volume de situations potentiellement critiques qu'un
+service support doit identifier --- confirmant l'intérêt d'un filtrage automatique.
+D'autre part, la note globale est un \textbf{indicateur insuffisant} : un avis noté
+4~étoiles peut contenir un reproche précis et actionnable, comme l'illustre l'exemple
+réel ci-dessous, tiré du corpus.
+
+\begin{lstlisting}[caption={Avis noté 4 étoiles contenant un aspect négatif exploitable}]
+"Good value for the price. The display is crisp but the speakers are tinny."
+  -> display  : positif
+  -> speakers : negatif
+\end{lstlisting}
+
+C'est précisément cette information qu'une analyse par aspect permet de récupérer, et
+qu'un seuillage sur la note perdrait.
+
+\section{Prétraitement et construction des exemples}
+
+\subsection{Filtrage des textes}
+
+L'injecteur applique un filtrage minimal mais nécessaire : tout avis dont le champ
+\texttt{text} est vide ou comporte moins de 20~caractères est écarté. Ces messages très
+courts (« \textit{ok} », « \textit{good} ») ne contiennent aucun aspect exploitable et ne
+feraient que consommer du temps d'inférence.
+
+\subsection{Normalisation du schéma}
+
+Les colonnes hétérogènes du CSV sont projetées sur un schéma d'événement stable, qui
+constitue le contrat d'interface entre l'injecteur et le reste de la chaîne :
+
+\begin{lstlisting}[language=Python,caption={Normalisation d'une ligne CSV en événement Kafka}]
+{
+  "review_id":     row.get("review_id") or row.get("asin") + f"_{i}",
+  "product_id":    row.get("parent_asin") or row.get("product_id"),
+  "product_title": row.get("title") or row.get("product_title"),
+  "rating":        int(float(row.get("rating", 3))),
+  "text":          text,
+}
+\end{lstlisting}
+
+Le recours systématique à des valeurs de repli (\texttt{or}) rend l'injecteur tolérant aux
+variations de schéma entre catégories Amazon, dont les colonnes ne sont pas toujours
+identiques.
+
+\subsection{Tokenisation et alignement des étiquettes}
+
+Pour la tâche ATE, l'alignement entre les étiquettes de mots et les sous-mots produits par
+le tokeniseur \textit{WordPiece} constitue le point délicat. DistilBERT découpe
+« flickering » en \texttt{flick} et \texttt{\#\#ering} : une étiquette définie au niveau du
+mot doit donc être propagée correctement.
+
+La convention adoptée consiste à n'étiqueter que le \textbf{premier sous-token} de chaque
+mot et à masquer les suivants (étiquette $-100$, ignorée par la fonction de coût). La
+méthode \texttt{word\_ids()} du tokeniseur rapide fournit la correspondance nécessaire.
+
+\subsection{Pondération des classes}
+
+Les deux tâches présentent un déséquilibre marqué. En ATE, l'écrasante majorité des tokens
+porte l'étiquette \texttt{O}; en ASC, la classe neutre est sous-représentée. Des poids de
+classe ont donc été intégrés à la fonction de coût d'entropie croisée :
+$[1{,}0 ;\ 3{,}0 ;\ 2{,}0]$ pour ATE (\texttt{O}, \texttt{B-ASP}, \texttt{I-ASP}) et
+$[0{,}762 ;\ 1{,}463 ;\ 1{,}112]$ pour ASC (positif, neutre, négatif).
+
+Ces coefficients pénalisent davantage les erreurs commises sur les classes rares et
+évitent que le modèle ne converge vers la solution dégénérée consistant à ne prédire que la
+classe majoritaire.
+

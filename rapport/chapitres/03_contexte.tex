@@ -1,0 +1,122 @@
+\chapter{Contexte et état de l'art}
+
+\section{Le CRM open source EspoCRM}
+
+EspoCRM est un progiciel de gestion de la relation client sous licence GPLv3, développé en
+PHP sur une base MariaDB. Trois critères ont motivé son adoption.
+
+Son \textbf{API REST} expose chaque entité du modèle de données par des points d'entrée
+\texttt{/api/v1/\{Entity\}}. L'authentification par clé d'API (en-tête
+\texttt{X-Api-Key}) permet à un service tiers d'écrire dans le CRM sans session
+utilisateur, ce qui correspond exactement au besoin d'un consommateur automatisé. Son
+\textbf{entité \texttt{Case}} modélise nativement un ticket de support avec un intitulé,
+un statut, une priorité ordinale (\textit{Low}, \textit{Normal}, \textit{High},
+\textit{Urgent}) et une description libre : aucune extension du modèle n'est requise.
+Enfin, une \textbf{image Docker officielle} simplifie la reproductibilité du déploiement.
+
+\section{De l'analyse lexicale aux Transformers}
+
+\subsection{Approches lexicales déterministes}
+
+Les premières méthodes d'analyse de sentiment reposent sur des dictionnaires de polarité.
+VADER associe à chaque terme un score de valence et applique des règles heuristiques pour
+traiter la négation et les intensificateurs. Interprétables, déterministes et très
+rapides, ces approches souffrent d'une limite structurelle pour notre problématique :
+elles produisent \textbf{un score unique pour l'ensemble du texte}. Sur l'énoncé
+« \textit{la livraison a été rapide mais l'écran est rayé} », VADER agrège les valences et
+conclut à la neutralité, masquant le défaut produit.
+
+\subsection{Architecture Transformer et distillation}
+
+L'architecture Transformer a remplacé les mécanismes récurrents par un mécanisme
+d'\textbf{auto-attention} mettant en relation chaque token avec tous les autres,
+indépendamment de leur distance. BERT exploite cette architecture pour produire des
+représentations contextuelles pré-entraînées, ensuite spécialisées par réglage fin.
+
+DistilBERT, retenu ici, est une version compressée de BERT obtenue par \textbf{distillation
+de connaissances} : un modèle « élève » de 6~couches apprend à reproduire les sorties du
+modèle « enseignant » de 12~couches. Il conserve environ 97~\% des performances de BERT sur
+GLUE tout en réduisant les paramètres de 40~\% et en accélérant l'inférence d'environ
+60~\%.
+
+\remarque{Ce compromis est déterminant : le microservice d'inférence s'exécute sur CPU,
+sans accélérateur matériel. Le gain de vitesse apporté par la distillation conditionne
+directement la latence systémique, métrique à optimiser du cahier des charges.}
+
+\section{L'analyse de sentiment par aspect (ABSA)}
+
+\subsection{Formulation}
+
+L'ABSA produit, pour une phrase $s$, un ensemble de couples aspect--polarité plutôt qu'une
+polarité unique :
+
+\[
+  f(s) = \{(a_1, p_1), \dots, (a_n, p_n)\}
+  \quad \text{avec} \quad p_i \in \{\text{positif}, \text{neutre}, \text{négatif}\}
+\]
+
+La résolution s'effectue en deux sous-tâches enchaînées. \textbf{ATE} (\textit{Aspect Term
+Extraction}) localise les segments textuels correspondant à des aspects : il s'agit d'une
+\emph{classification de tokens}, formellement identique à la reconnaissance d'entités
+nommées. \textbf{ASC} (\textit{Aspect Sentiment Classification}) détermine ensuite la
+polarité exprimée à l'égard de chaque aspect extrait : il s'agit d'une \emph{classification
+de paire de séquences}.
+
+\subsection{Le schéma d'annotation BIO}
+
+La tâche ATE emploie le schéma BIO : \texttt{B-ASP} pour le premier token d'un aspect,
+\texttt{I-ASP} pour les tokens suivants d'un aspect multi-mots, \texttt{O} ailleurs.
+
+\begin{table}[htbp]
+\centering
+\caption{Étiquetage BIO d'une phrase annotée}
+\small
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Token} & The & \textbf{battery} & \textbf{life} & is & great & but & short \\
+\midrule
+\textbf{Étiquette} & O & \texttt{B-ASP} & \texttt{I-ASP} & O & O & O & O \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ce schéma représente sans ambiguïté les aspects composés de plusieurs mots, tels que
+« battery life » ou « customer service », très fréquents dans les avis produits.
+
+\subsection{La paire phrase--aspect}
+
+Pour la tâche ASC, l'aspect est fourni comme seconde séquence, séparée par le token
+\texttt{[SEP]} :
+
+\begin{center}
+\texttt{[CLS] The food was delicious but the service was terrible [SEP] service [SEP]}
+\end{center}
+
+L'auto-attention permet alors au modèle de conditionner sa représentation sur l'aspect
+interrogé. La même phrase, interrogée sur « food » puis sur « service », produit deux
+prédictions opposées --- ce qu'aucune approche lexicale globale ne sait faire.
+
+\section{Positionnement du projet}
+
+\begin{table}[htbp]
+\centering
+\caption{Comparatif des approches d'analyse de sentiment}
+\label{tab:comparatif}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.1cm}XXX}
+\toprule
+\textbf{Critère} & \textbf{Lexicale (VADER)} & \textbf{Classifieur de phrase} & \textbf{ABSA (ce projet)} \\
+\midrule
+Granularité & Document entier & Document entier & Par aspect \\
+Messages mixtes & Non gérés & Non gérés & Gérés \\
+Contexte & Nul & Partiel & Contextuel \\
+Entraînement & Non requis & Requis & Requis \\
+Latence & Microsecondes & Centaines de ms & $\sim$1 s (CPU) \\
+Exploitabilité métier & Faible & Moyenne & Élevée \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le surcoût en latence et en complexité est assumé : il est le prix d'une information
+actionnable par le service support, qui doit savoir \emph{sur quoi} porte l'insatisfaction
+et non seulement \emph{qu'il y a} insatisfaction.

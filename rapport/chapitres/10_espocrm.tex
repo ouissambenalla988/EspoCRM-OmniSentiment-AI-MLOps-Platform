@@ -1,0 +1,215 @@
+\chapter{Consommateur et intégration à EspoCRM}
+
+\section{Rôle du consommateur}
+
+Le consommateur est le service d'orchestration de la chaîne. Il ne réalise aucun calcul
+d'apprentissage : il lit les événements du bus, délègue l'analyse au microservice ABSA,
+applique la règle métier de priorisation et écrit le résultat dans le CRM.
+
+\begin{lstlisting}[caption={Configuration du consommateur Kafka}]
+consumer = KafkaConsumer(
+    KAFKA_TOPIC,
+    bootstrap_servers=KAFKA_BROKER,
+    group_id=KAFKA_GROUP_ID,
+    value_deserializer=lambda m: json.loads(m.decode("utf-8")),
+    auto_offset_reset="latest",
+    enable_auto_commit=True,
+)
+\end{lstlisting}
+
+Deux paramètres déterminent le comportement de reprise. L'option
+\texttt{auto\_offset\_reset="latest"} indique qu'un groupe de consommateurs sans décalage
+enregistré démarre à la fin du journal, et ne rejoue donc pas tout l'historique. L'option
+\texttt{enable\_auto\_commit=True} délègue à la bibliothèque la validation périodique des
+décalages.
+
+\remarque{Ce couple d'options réalise une sémantique de livraison \emph{au plus une fois}.
+Une panne survenant après la validation du décalage mais avant la création du ticket
+entraîne la perte de ce message. Une sémantique \emph{au moins une fois}, plus sûre,
+exigerait une validation manuelle après confirmation d'écriture dans le CRM, assortie
+d'une logique d'idempotence côté ticket. Ce point est repris parmi les perspectives.}
+
+\section{L'API REST d'EspoCRM}
+
+\subsection{Authentification}
+
+L'écriture dans EspoCRM s'effectue par son API REST, authentifiée par une clé transmise
+dans l'en-tête \texttt{X-Api-Key}. Cette clé est générée dans l'interface
+d'administration, pour un utilisateur de type \textit{API User} auquel sont attribués les
+droits strictement nécessaires à la création de tickets.
+
+\subsection{Création d'un ticket}
+
+L'entité \texttt{Case} est créée par une requête \texttt{POST} sur
+\texttt{/api/v1/Case} :
+
+\begin{lstlisting}[language=Python,caption={Création d'un ticket dans EspoCRM}]
+resp = requests.post(
+    f"{ESPOCRM_URL}/api/v1/Case",
+    json=case_data,
+    headers={"Content-Type": "application/json", "X-Api-Key": ESPOCRM_API_KEY},
+)
+if resp.ok:
+    tickets_created.inc()
+    log.info("Ticket EspoCRM cree (priorite: %s) pour review %s",
+             priority, absa.get("review_id"))
+\end{lstlisting}
+
+\section{La règle de priorisation}
+
+\subsection{Filtrage des aspects négatifs}
+
+Tous les avis ne donnent pas lieu à un ticket. Seuls ceux comportant au moins un aspect
+classé négatif sont retenus; les aspects négatifs sont alors triés par confiance
+décroissante, de sorte que le plus préoccupant figure en tête.
+
+\begin{lstlisting}[language=Python,caption={Sélection et tri des aspects négatifs}]
+negatives = sorted(
+    [a for a in absa["aspects"] if a.get("sentiment") == "negative"],
+    key=lambda a: a.get("confidence", 0),
+    reverse=True,
+)
+if not negatives:
+    log.info("Aucun aspect negatif pour review %s - pas de ticket",
+             absa.get("review_id"))
+    return
+\end{lstlisting}
+
+Ce filtrage est économiquement significatif : sur les essais menés, seuls 9~avis sur
+27~analysés ont généré un ticket, soit un \textbf{taux de filtrage d'environ 67~\%}.
+Autrement dit, deux tiers du volume entrant n'atteignent jamais la file du support.
+
+\subsection{Détermination de la priorité}
+
+La priorité combine deux signaux : l'\textbf{intensité} du grief, mesurée par la confiance
+maximale du classifieur, et son \textbf{étendue}, mesurée par le nombre d'aspects négatifs
+distincts.
+
+\begin{lstlisting}[language=Python,caption={Règle de calcul de la priorité}]
+def determine_priority(negatives):
+    max_conf = negatives[0]["confidence"]
+    count    = len(negatives)
+    if max_conf >= 0.9 and count >= 3:
+        return "Urgent"
+    if max_conf >= 0.85 or count >= 2:
+        return "High"
+    if max_conf >= 0.7:
+        return "Normal"
+    return "Low"
+\end{lstlisting}
+
+\begin{table}[htbp]
+\centering
+\caption{Matrice de priorisation des tickets}
+\label{tab:priorite}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{5.4cm}X}
+\toprule
+\textbf{Priorité} & \textbf{Condition} & \textbf{Interprétation métier} \\
+\midrule
+\texttt{Urgent} & confiance $\geq 0{,}90$ \textbf{et} $\geq 3$ aspects négatifs & Insatisfaction forte et généralisée; risque de résiliation \\
+\texttt{High}   & confiance $\geq 0{,}85$ \textbf{ou} $\geq 2$ aspects négatifs & Grief marqué ou multiple \\
+\texttt{Normal} & confiance $\geq 0{,}70$ & Mécontentement avéré sur un point \\
+\texttt{Low}    & cas restants & Signal faible, traitement différé possible \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La conjonction exigée pour \texttt{Urgent} est volontairement stricte. Réserver ce niveau
+aux situations à la fois intenses et étendues évite la saturation de la catégorie la plus
+élevée, qui perdrait alors toute valeur de signalement.
+
+\subsection{Composition de la description}
+
+La description agrège l'ensemble du contexte nécessaire à l'agent, de sorte qu'il n'ait pas
+à consulter la source d'origine.
+
+\begin{lstlisting}[language=Python,caption={Construction de la description du ticket}]
+desc  = f"**Review ID:** {absa.get('review_id', '')}\n"
+desc += f"**Produit:** {absa.get('product_title','')} ({absa.get('product_id','')})\n"
+desc += f"**Texte:** {absa.get('text', '')}\n\n"
+desc += "**Aspects negatifs (du pire au moins pire):**\n"
+for i, neg in enumerate(negatives, 1):
+    conf_pct = neg.get("confidence", 0) * 100
+    desc += f'{i}. **{neg["aspect"]}** - confiance: {conf_pct:.2f}% - "{neg.get("sentence","")}"\n'
+\end{lstlisting}
+
+Le report de la \textbf{phrase d'origine} de chaque aspect est un choix de conception
+important : l'agent lit la formulation exacte du client, ce qui lui permet de juger par
+lui-même de la pertinence de la détection automatique et conserve la décision finale du
+côté humain.
+
+\section{Exemple de ticket généré}
+
+\begin{lstlisting}[caption={Ticket créé pour un avis à cinq aspects négatifs}]
+Name     : [ABSA] Avis negatif - Wireless Earbuds Pro - sound quality
+Priority : Urgent
+
+Description
+-----------
+**Review ID:** B07XLX24YH_5237
+**Produit:** Wireless Earbuds Pro (B07XLX24YH)
+**Texte:** I usually do not use ear buds and favor over-ear headphones...
+
+**Aspects negatifs (du pire au moins pire):**
+1. **sound quality** - confiance: 96.41% - "The sound quality is muddy and flat."
+2. **fit**           - confiance: 93.08% - "They never stay in my ears."
+3. **battery**       - confiance: 91.72% - "Battery dies after two hours."
+\end{lstlisting}
+
+\figimg{espocrm_tickets.jpg}{0.95}{Liste des tickets générés automatiquement dans EspoCRM}{espotickets}
+
+\figimg{espocrm_ticket_view.jpg}{0.95}{Détail d'un ticket : aspects négatifs, confiances et phrases d'origine}{espoticketview}
+
+\section{Instrumentation et gestion des erreurs}
+
+\subsection{Métriques exposées}
+
+Le consommateur démarre un serveur HTTP dédié sur le port 8081, sur lequel Prometheus
+vient collecter quatre métriques.
+
+\begin{lstlisting}[language=Python,caption={Déclaration des métriques du consommateur}]
+messages_consumed = Counter("kafka_messages_consumed_total",
+                            "Total messages consommes depuis Kafka")
+messages_errored  = Counter("kafka_messages_error_total",
+                            "Total erreurs de traitement")
+tickets_created   = Counter("espocrm_tickets_created_total",
+                            "Nombre de tickets crees dans EspoCRM")
+processing_time   = Histogram("kafka_message_processing_seconds",
+                              "Temps de traitement par message",
+                              buckets=[0.1, 0.5, 1, 2, 5, 10, 30])
+\end{lstlisting}
+
+L'histogramme \texttt{processing\_time} mesure le temps écoulé entre la réception d'un
+message et la fin de son traitement. C'est l'instrument de mesure de la \textbf{latence
+systémique}, métrique à optimiser du cahier des charges.
+
+\subsection{Isolation des défaillances}
+
+Chaque message est traité dans un bloc de gestion d'exceptions, afin qu'une erreur isolée
+--- texte malformé, indisponibilité temporaire d'EspoCRM --- n'interrompe jamais la boucle
+de consommation.
+
+\begin{lstlisting}[language=Python,caption={Boucle de consommation protégée}]
+for message in consumer:
+    messages_consumed.inc()
+    start = time.time()
+    try:
+        absa = analyze_review(review)
+        if absa:
+            create_negative_tickets(absa)
+    except Exception as e:
+        log.error("Erreur traitement message: %s", e)
+    finally:
+        processing_time.observe(time.time() - start)
+\end{lstlisting}
+
+La clause \texttt{finally} garantit que la durée est systématiquement observée, y compris
+pour les messages en échec : les statistiques de latence ne sont donc pas biaisées par
+l'exclusion des cas pathologiques.
+
+Les appels sortants sont par ailleurs bornés par des délais d'expiration explicites :
+60~secondes pour le microservice ABSA, dont l'inférence peut être longue, et 15~secondes
+pour EspoCRM, dont la réponse doit être rapide.
+
+\figimg{consumer_logs.png}{0.92}{Journal du consommateur : analyse ABSA et création des tickets}{consumerlogs}

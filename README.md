@@ -42,30 +42,83 @@ Output: [battery life] → positive (0.95)
 
 ## Structure du Projet
 
+Le depot est separe en deux volets : **`services/`** (la plateforme temps reel, orchestree
+par Docker Compose) et **`ml/`** (l'entrainement des modeles et le suivi MLflow).
+
 ```
-├── config/config.yaml                # Hyperparametres
-├── notebooks/
-│   └── ABSA_DistilBERT_MLflow.ipynb  # Notebook Colab (self-contained)
-├── scripts/
-│   ├── start_mlflow_server.bat       # Demarrer MLflow (double-clic)
-│   ├── setup_tunnel.bat              # Tunnel Cloudflare (double-clic)
-│   ├── download_data_local.py        # Verifier donnees locales
-│   └── register_from_colab.py        # Enregistrer modeles depuis ZIP export
-├── src/                              # Code source modulaire
-│   ├── data/                         # Datasets PyTorch (ATEDataset, ASCDataset)
-│   ├── models/                       # ATEModel + ASCModel (DistilBERT)
-│   ├── training/                     # Training loop generique
-│   ├── evaluation/                   # Metriques (seqeval, sklearn)
-│   ├── inference/                    # Pipeline ABSA (predict)
-│   └── mlops/                        # MLflow utilities
-├── data/
-│   ├── semeval2014/                  # Petit sample JSON (reference locale)
-│   ├── amazon_reviews/               # Resultats Amazon (apres export)
-│   └── colab_export/                 # ZIP telecharge depuis Colab
-├── mlflow_store/                     # Base SQLite MLflow (creee automatiquement)
-├── mlflow_artifacts/                 # Artefacts des modeles (creee automatiquement)
-└── requirements.txt
+├── docker-compose.yml                # Orchestration des 8 services
+├── .env.example                      # Modele de configuration (copier en .env)
+│
+├── services/                         # ── Plateforme temps reel (Docker) ──
+│   ├── producer/                     # Lit les reviews Amazon (CSV) -> Kafka
+│   │   ├── producer.py
+│   │   └── data/                     # Jeu de reviews envoye dans le topic
+│   ├── absa-api/                     # API FastAPI d'inference ABSA
+│   │   ├── app/main.py               # Endpoints /analyze, /health, /metrics
+│   │   ├── app/absa_service.py       # Chargement ATE+ASC, pipeline d'inference
+│   │   ├── ate/  asc/                # Poids DistilBERT fine-tunes (non versionnes)
+│   │   └── wheels/                   # Wheels pour un build 100% hors-ligne
+│   ├── consumer/                     # Kafka -> API ABSA -> tickets EspoCRM
+│   │   └── consumer.py
+│   └── monitoring/                   # Prometheus + dashboards Grafana
+│       ├── prometheus/prometheus.yml
+│       └── grafana/
+│
+└── ml/                               # ── Entrainement & MLOps ──
+    ├── config/config.yaml            # Hyperparametres
+    ├── notebooks/
+    │   ├── ABSA_DistilBERT_MLflow.ipynb   # Notebook Colab (fine-tuning)
+    │   ├── Test_ABSA.ipynb                # Tests du pipeline local
+    │   └── test_ABSA_hugging_face.ipynb   # Tests via HuggingFace Hub
+    ├── scripts/
+    │   ├── start_mlflow_server.bat   # Demarrer MLflow (double-clic)
+    │   ├── setup_tunnel.bat          # Tunnel Cloudflare (double-clic)
+    │   ├── download_data_local.py    # Verifier les donnees locales
+    │   └── register_from_colab.py    # Enregistrer les modeles depuis le ZIP Colab
+    ├── data/
+    │   ├── semeval2014/              # Donnees d'entrainement (JSON, versionnees)
+    │   ├── amazon_reviews/           # Echantillon Amazon
+    │   └── colab_export/             # ZIP telecharge depuis Colab
+    ├── mlflow/                       # Etat local MLflow (non versionne)
+    │   ├── store/                    # Base SQLite (backend store)
+    │   └── artifacts/                # Artefacts des modeles
+    └── requirements.txt              # Dependances d'entrainement
 ```
+
+---
+
+## Pipeline Temps Reel (Docker Compose)
+
+```
+producer ──▶ Kafka ──▶ consumer ──▶ API ABSA (FastAPI)
+                          │              │
+                          │              └─▶ aspects + sentiments
+                          └─▶ EspoCRM : 1 ticket par review a aspects negatifs
+                                   (priorite calculee: Urgent/High/Normal/Low)
+
+Prometheus scrape absa-api:8000 et consumer:8081 ──▶ Grafana
+```
+
+### Demarrage
+
+```bash
+cp .env.example .env          # puis renseigner les mots de passe et la cle API EspoCRM
+docker compose up -d
+```
+
+### Services exposes
+
+| Service | URL | Role |
+|---------|-----|------|
+| EspoCRM | http://localhost:8888 | CRM — tickets generes depuis les avis negatifs |
+| API ABSA | http://localhost:8000/docs | Inference ATE + ASC |
+| Grafana | http://localhost:3000 | Dashboards de monitoring |
+| Prometheus | http://localhost:9090 | Metriques brutes |
+| Kafka | localhost:29092 | Broker (acces depuis l'hote) |
+
+> La cle `ESPOCRM_API_KEY` se cree dans EspoCRM : **Administration > API Users**.
+> Au premier lancement, `absa-api` construit son venv depuis `services/absa-api/wheels/`
+> (plusieurs minutes) — suivre `docker compose logs -f fastapi-absa`.
 
 ---
 
@@ -103,12 +156,13 @@ mlflow --version
 
 #### Option A : Double-clic (recommande)
 
-Double-cliquez sur `scripts/start_mlflow_server.bat`
+Double-cliquez sur `ml/scripts/start_mlflow_server.bat`
 
 #### Option B : Ligne de commande
 
 ```bash
-mlflow server --backend-store-uri sqlite:///mlflow_store/mlflow.db --default-artifact-root ./mlflow_artifacts --host 0.0.0.0 --port 5000
+cd ml
+mlflow server --backend-store-uri sqlite:///mlflow/store/mlflow.db --default-artifact-root ./mlflow/artifacts --host 0.0.0.0 --port 5000
 ```
 
 **Ouvrir l'interface :** → [http://127.0.0.1:5000](http://127.0.0.1:5000)
@@ -138,15 +192,17 @@ cloudflared tunnel --url http://localhost:5000
 ```
 ```
 mlflow server ^
-    --backend-store-uri sqlite:///mlflow_store/mlflow.db ^
-    --default-artifact-root ./mlflow_artifacts ^
+    --backend-store-uri sqlite:///mlflow/store/mlflow.db ^
+    --default-artifact-root mlflow-artifacts:/ ^
+    --artifacts-destination ./mlflow/artifacts ^
+    --serve-artifacts ^
     --host 0.0.0.0 ^
     --port 5000 ^
     --allowed-hosts "localhost:5000,127.0.0.1:5000,*.trycloudflare.com" ^
     --cors-allowed-origins "http://localhost:5000,http://127.0.0.1:5000,https://*.trycloudflare.com"
 ```
 
-> **Ou double-cliquez sur** `scripts/setup_tunnel.bat`
+> **Ou double-cliquez sur** `ml/scripts/setup_tunnel.bat`
 
 Vous verrez quelque chose comme :
 
@@ -171,7 +227,7 @@ Copiez l'URL `https://example-word-word.trycloudflare.com` — vous en aurez bes
 
 1. Allez sur [colab.research.google.com](https://colab.research.google.com)
 2. `Fichier → Importer le notebook → Upload`
-3. Selectionnez `notebooks/ABSA_DistilBERT_MLflow.ipynb`
+3. Selectionnez `ml/notebooks/ABSA_DistilBERT_MLflow.ipynb`
 
 #### 4.2 — Activer le GPU
 
@@ -250,11 +306,11 @@ Ouvrez [http://127.0.0.1:5000](http://127.0.0.1:5000) dans votre navigateur.
 Le notebook exporte aussi un ZIP telechargeable avec les modeles, metriques et donnees.
 
 1. A la fin du notebook, le fichier `omnisentiment_export.zip` se telecharge automatiquement
-2. Extrayez-le dans `data/colab_export/` sur votre PC
+2. Extrayez-le dans `ml/data/colab_export/` sur votre PC
 3. Si le tunnel Cloudflare n'a pas marche, enregistrez les modeles manuellement :
 
 ```bash
-python scripts/register_from_colab.py
+python ml/scripts/register_from_colab.py
 ```
 
 ---
@@ -264,10 +320,10 @@ python scripts/register_from_colab.py
 | Commande | Action |
 |----------|--------|
 | `pip install mlflow` | Installer MLflow |
-| `mlflow server --backend-store-uri sqlite:///mlflow_store/mlflow.db --default-artifact-root ./mlflow_artifacts --host 0.0.0.0 --port 5000` | Demarrer MLflow server |
+| `mlflow server --backend-store-uri sqlite:///mlflow/store/mlflow.db --default-artifact-root ./mlflow/artifacts --host 0.0.0.0 --port 5000` | Demarrer MLflow server (**depuis `ml/`**) |
 | `cloudflared tunnel --url http://localhost:5000` | Creer tunnel vers MLflow |
-| `python scripts/download_data_local.py` | Verifier les donnees locales |
-| `python scripts/register_from_colab.py` | Enregistrer modeles depuis ZIP |
+| `python ml/scripts/download_data_local.py` | Verifier les donnees locales |
+| `python ml/scripts/register_from_colab.py` | Enregistrer modeles depuis ZIP |
 
 ---
 
@@ -351,8 +407,8 @@ Si les seuils sont atteints, le modele est promu automatiquement a **Production*
 │  MLflow UI → localhost:5000          tunnel public                   │
 │                                      https://xxx.trycloudflare.com  │
 │  Donnees stockees :                         │                       │
-│  ├── mlflow_store/     (SQLite)             │                       │
-│  └── mlflow_artifacts/ (modeles)            │                       │
+│  ├── ml/mlflow/store/     (SQLite)             │                       │
+│  └── ml/mlflow/artifacts/ (modeles)            │                       │
 │                    ▲                        │                       │
 └────────────────────┼────────────────────────┘                       │
                      │  Cloudflare Tunnel                              │
@@ -370,3 +426,35 @@ Si les seuils sont atteints, le modele est promu automatiquement a **Production*
 │  8. Exporter ZIP (backup) → telecharger sur PC                     │
 └─────────────────────────────────────────────────────────────────────┘
 ```
+
+
+ATE — Aspect Term Extraction
+Quoi : Trouve les aspects (sujets) dans une phrase.
+
+
+Input:  "The food was delicious but the service was terrible"
+Output: [food], [service]
+C'est du token classification (comme NER) avec le schema BIO :
+
+B-ASP = debut d'un aspect
+I-ASP = suite d'un aspect (ex: "battery life")
+O = pas un aspect
+ASC — Aspect Sentiment Classification
+Quoi : Pour chaque aspect trouve, determine le sentiment.
+
+
+Input:  ("The food was delicious but the service was terrible", "food")
+Output: positive (0.9844)
+
+Input:  ("The food was delicious but the service was terrible", "service")
+Output: negative (0.9762)
+C'est de la classification de paire (phrase + aspect) → positive / neutral / negative.
+
+Pipeline ABSA complet
+
+Phrase → ATE → [food, service] → ASC → food: positive (0.98)
+                                      → service: negative (0.97)
+Les deux modeles utilisent DistilBERT comme backbone, mais avec des tetes differentes :
+
+ATE : DistilBERT + Linear (token → B-ASP/I-ASP/O)
+ASC : DistilBERT + Pre-classifier + Linear (phrase+aspect → pos/neu/neg)

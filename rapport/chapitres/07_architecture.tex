@@ -1,0 +1,144 @@
+\chapter{Architecture de la plateforme temps réel}
+
+\section{Vue d'ensemble}
+
+La plateforme est organisée en \textbf{huit services conteneurisés} communiquant sur un
+réseau Docker privé. Le flux nominal suit un enchaînement linéaire, depuis l'injection d'un
+avis jusqu'à la création du ticket correspondant dans le CRM.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=9mm,
+  box/.style={draw,rounded corners=2pt,minimum height=9mm,minimum width=26mm,
+              align=center,font=\footnotesize\bfseries,fill=bleuclair,draw=bleuensam},
+  infra/.style={box,fill=grisclair,draw=grisfonce},
+  obs/.style={box,fill=orange!12,draw=orange!70!black},
+  fl/.style={-{Stealth[length=2mm]},thick,draw=bleuensam}
+]
+\node[box] (prod) {Injecteur\\Python};
+\node[infra,right=12mm of prod] (kafka) {Apache Kafka\\(KRaft)};
+\node[box,right=12mm of kafka] (cons) {Consumer\\Python};
+\node[box,below=12mm of cons] (api) {Microservice\\FastAPI ABSA};
+\node[infra,right=12mm of cons] (espo) {EspoCRM};
+\node[infra,below=10mm of espo] (db) {MariaDB};
+\node[obs,below=12mm of api] (prom) {Prometheus};
+\node[obs,left=12mm of prom] (graf) {Grafana};
+
+\draw[fl] (prod) -- node[above,font=\tiny]{avis} (kafka);
+\draw[fl] (kafka) -- node[above,font=\tiny]{événements} (cons);
+\draw[fl] (cons) -- node[right,font=\tiny]{POST /analyze} (api);
+\draw[fl] (api) -- node[left,font=\tiny,yshift=-2mm]{aspects} (cons);
+\draw[fl] (cons) -- node[above,font=\tiny]{API REST} (espo);
+\draw[fl] (espo) -- (db);
+\draw[fl,dashed,draw=orange!70!black] (api) -- node[right,font=\tiny]{/metrics} (prom);
+\draw[fl,dashed,draw=orange!70!black] (cons.south west) to[bend right=20] node[left,font=\tiny]{/metrics} (prom.north west);
+\draw[fl,dashed,draw=orange!70!black] (prom) -- (graf);
+\end{tikzpicture}}
+\caption{Architecture générale de la plateforme OmniSentiment}
+\label{fig:archi}
+\end{figure}
+
+
+\section{Inventaire des services}
+
+\begin{table}[htbp]
+\centering
+\caption{Les huit services de la plateforme}
+\label{tab:services}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{1.8cm}X}
+\toprule
+\textbf{Service} & \textbf{Port hôte} & \textbf{Image} & \textbf{Rôle} \\
+\midrule
+\texttt{kafka}          & 9092 / 29092 & \texttt{apache/kafka} & Bus d'événements en mode KRaft \\
+\texttt{mariadb}        & --- & \texttt{mariadb} & Base de données d'EspoCRM \\
+\texttt{espocrm}        & 8888 & \texttt{espocrm/espocrm} & CRM et gestion des tickets \\
+\texttt{fastapi-absa}   & 8000 & \texttt{python:3.11-slim} & Microservice d'inférence ABSA \\
+\texttt{producer-python}& --- & construite & Injecteur de charge \\
+\texttt{consumer-python}& 8081 & construite & Consommateur et intégration CRM \\
+\texttt{prometheus}     & 9090 & \texttt{prom/prometheus} & Collecte des métriques \\
+\texttt{grafana}        & 3000 & \texttt{grafana/grafana} & Tableaux de bord \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Organisation du dépôt}
+
+Le dépôt sépare clairement le volet temps réel du volet apprentissage, ce qui permet à
+chacun d'évoluer indépendamment.
+
+\begin{lstlisting}[caption={Arborescence du projet}]
++-- docker-compose.yml           # Orchestration des 8 services
++-- .env.example                 # Modele de configuration
+|
++-- services/                    # --- Plateforme temps reel ---
+|   +-- producer/                # Injecteur Python -> Kafka
+|   +-- absa-api/                # Microservice d'inference
+|   |   +-- app/absa_service.py  # Pipeline ATE + ASC
+|   |   +-- ate/  asc/           # Poids DistilBERT
+|   +-- consumer/                # Kafka -> ABSA -> EspoCRM
+|   +-- monitoring/
+|       +-- prometheus/prometheus.yml
+|       +-- grafana/
+|
++-- ml/                          # --- Entrainement & MLOps ---
+\end{lstlisting}
+
+\section{Choix de conception transverses}
+
+\subsection{Découplage par le bus d'événements}
+
+L'insertion de Kafka entre production et consommation est le choix structurant de
+l'architecture. Il apporte trois propriétés. L'\textbf{absorption des pics} : l'injecteur
+produit à cadence constante, indépendamment de la vitesse du consommateur; lorsque
+l'inférence ralentit, les messages s'accumulent dans le journal au lieu d'être perdus. La
+\textbf{résilience} : les messages sont persistés avec une rétention de 168~heures, et
+l'arrêt du consommateur n'entraîne aucune perte puisqu'il reprend à son décalage engagé.
+L'\textbf{évolutivité horizontale} : l'ajout de partitions et d'instances dans le groupe
+de consommateurs parallélise le traitement sans modifier le code.
+
+\subsection{Séparation de l'inférence et de l'orchestration}
+
+L'inférence ABSA est isolée dans un microservice dédié plutôt qu'embarquée dans le
+consommateur, car les deux charges diffèrent par nature : l'inférence est intensive en
+calcul et en mémoire (deux modèles de 266~Mo en RAM), l'orchestration est dominée par les
+entrées-sorties réseau. Le microservice peut ainsi être mis à l'échelle indépendamment et
+réutilisé par d'autres clients, tandis que le redémarrage du consommateur ne force pas le
+rechargement coûteux des modèles.
+
+\subsection{Externalisation de la configuration}
+
+Aucun paramètre d'environnement n'est codé en dur : la configuration transite par des
+variables d'environnement centralisées dans un fichier \texttt{.env} exclu du
+versionnement et documenté par un \texttt{.env.example}.
+
+\subsection{Démarrage ordonné par contrôles de santé}
+
+Un conteneur démarré n'est pas nécessairement prêt : MariaDB initialise son moteur,
+EspoCRM exécute ses migrations, et le microservice ABSA charge plus de 500~Mo de poids
+avant d'accepter une requête. Docker Compose répond à ce besoin par la combinaison de
+\texttt{healthcheck} et de \texttt{depends\_on: condition: service\_healthy}.
+
+\begin{lstlisting}[caption={Contrôle de santé du microservice d'inférence}]
+healthcheck:
+  test: ["CMD", "python", "-c",
+         "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+  interval: 15s
+  retries: 15
+  start_period: 180s
+\end{lstlisting}
+
+Le \texttt{start\_period} de 180~secondes est dimensionné sur le temps de chargement des
+modèles : pendant cette fenêtre les échecs ne sont pas comptabilisés, ce qui évite que le
+service soit déclaré défaillant alors qu'il s'initialise. Le consommateur, qui dépend à la
+fois de Kafka, du microservice et d'EspoCRM, n'est lancé qu'une fois les trois déclarés
+sains.
+
+\subsection{Persistance par volumes nommés}
+
+Neuf volumes Docker assurent la survie des données aux recréations de conteneurs : données
+Kafka, base MariaDB, données et personnalisations EspoCRM, environnement virtuel du
+microservice, séries Prometheus et configuration Grafana. Un \texttt{docker compose down}
+supprime les conteneurs sans toucher aux volumes.

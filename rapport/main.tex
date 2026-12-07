@@ -1,0 +1,39 @@
+\documentclass[11pt,a4paper,oneside]{report}
+\input{preambule}
+
+\begin{document}
+
+% ---------- Couverture ----------
+\input{chapitres/00_couverture}
+
+% ---------- Pages liminaires ----------
+\pagenumbering{roman}
+\input{chapitres/01_liminaires}
+
+\newpage
+\tableofcontents
+\newpage
+\listoffigures
+\addcontentsline{toc}{chapter}{Table des figures}
+\newpage
+\input{chapitres/01b_acronymes}
+
+% ---------- Corps ----------
+\newpage
+\pagenumbering{arabic}
+\input{chapitres/02_introduction}
+\input{chapitres/03_contexte}
+\input{chapitres/04_donnees}
+\input{chapitres/05_modelisation}
+\input{chapitres/06_mlflow}
+\input{chapitres/07_architecture}
+\input{chapitres/08_kafka}
+\input{chapitres/09_microservice}
+\input{chapitres/10_espocrm}
+\input{chapitres/11_monitoring}
+\input{chapitres/12_resultats}
+\input{chapitres/13_bilan}
+\input{chapitres/14_conclusion}
+\input{chapitres/15_biblio}
+
+\end{document}

@@ -1,0 +1,68 @@
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+\markboth{Introduction générale}{}
+
+\section*{Contexte}
+
+Le client ne s'exprime plus par un canal unique mais sur une multitude de supports :
+formulaires de contact, courriels, messageries instantanées, plateformes d'avis et réseaux
+sociaux. Cette multiplication des points de contact s'accompagne d'une augmentation
+considérable du volume de messages qu'une équipe support doit traiter quotidiennement.
+
+Les progiciels de gestion de la relation client tels qu'EspoCRM centralisent efficacement
+ces échanges, mais la plupart des déploiements se contentent d'une file d'attente
+chronologique. Un client dont le produit est tombé en panne et un client qui s'enquiert
+d'une date de livraison entrent dans la même file, traités dans l'ordre d'arrivée. Ce
+fonctionnement génère un coût d'opportunité réel : les situations critiques, celles qui
+mènent à la résiliation ou à l'avis négatif public, sont détectées trop tard.
+
+\section*{Problématique}
+
+L'automatisation de la priorisation suppose de répondre à une question : \emph{comment
+qualifier automatiquement l'urgence et la tonalité d'un message client entrant, en temps
+réel, et avec une granularité exploitable par le service support ?}
+
+Trois difficultés se superposent. La première est \textbf{linguistique} : un message client
+est rarement homogène. L'énoncé « \textit{la livraison a été rapide mais l'écran est rayé
+et le service après-vente ne répond pas} » contient simultanément une appréciation positive
+et deux reproches sévères. Un score de polarité global moyennerait ces signaux et
+conclurait à une tonalité neutre --- exactement la mauvaise réponse.
+
+La deuxième est \textbf{architecturale} : détecter un sentiment dans un carnet de notes est
+un exercice; le faire sur un flux continu, sans perte de message, avec absorption des pics
+de charge et latence maîtrisée, relève de l'ingénierie des systèmes distribués.
+
+La troisième est \textbf{opérationnelle} : un modèle d'apprentissage profond n'a de valeur
+que s'il est traçable, reproductible, versionné et déployable. Un modèle dont on ignore les
+hyperparamètres et les métriques n'est pas un livrable industriel.
+
+\section*{Objectifs}
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Analyse fine} --- mettre en œuvre une analyse de sentiment \emph{par aspect}
+  (ABSA) extrayant chaque entité évoquée et lui attribuant une polarité indépendante.
+  \item \textbf{Traitement en flux} --- concevoir une chaîne temps réel fondée sur Apache
+  Kafka, découplant production et consommation.
+  \item \textbf{Industrialisation MLOps} --- assurer la traçabilité du cycle de vie des
+  modèles : suivi des expérimentations, versionnement, registre de modèles.
+  \item \textbf{Intégration métier} --- déclencher la création de tickets EspoCRM avec une
+  priorité calculée à partir de la sévérité des aspects négatifs.
+  \item \textbf{Observabilité} --- instrumenter la chaîne et exposer des métriques
+  techniques et métier dans un tableau de bord exploitable.
+\end{enumerate}
+
+La métrique à optimiser, définie par le cahier des charges, est la \textbf{latence
+systémique} : le temps écoulé entre l'arrivée du message dans Kafka et la confirmation de
+la création du ticket dans la base du CRM.
+
+\section*{Organisation du rapport}
+
+Ce document suit la chronologie du projet. Le \textbf{chapitre~1} pose le contexte technique
+et l'état de l'art. Le \textbf{chapitre~2} décrit la collecte et la préparation des données,
+le \textbf{chapitre~3} la modélisation et l'entraînement sur GPU Colab, le
+\textbf{chapitre~4} la démarche MLOps autour de MLflow. Le \textbf{chapitre~5} expose
+l'architecture de la plateforme temps réel, détaillée aux \textbf{chapitres~6 à 8}
+(injecteur et bus Kafka, microservice d'inférence, consommateur et intégration EspoCRM). Le
+\textbf{chapitre~9} traite de l'observabilité, le \textbf{chapitre~10} rassemble les
+résultats et la validation de bout en bout, et le \textbf{chapitre~11} dresse un bilan
+critique.

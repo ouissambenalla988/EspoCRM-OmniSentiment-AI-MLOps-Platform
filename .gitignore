@@ -1,43 +1,56 @@
-# Python
+# ── Secrets ──────────────────────────────────────────────────
+.env
+*.env
+!.env.example
+
+# ── Python ───────────────────────────────────────────────────
 __pycache__/
 *.py[cod]
 *.egg-info/
-dist/
-build/
 *.egg
 .eggs/
+build/
+dist/
 
-# Virtual environments
+# Environnements virtuels
 venv/
-.env/
+.venv/
 env/
 
-# MLflow
+# ── Jupyter ──────────────────────────────────────────────────
+.ipynb_checkpoints/
+
+# ── MLflow (store local + artefacts, regenerables) ───────────
+ml/mlflow/
 mlruns/
 mlartifacts/
 
-# Data
-data/raw/
-data/processed/
+# ── Donnees ──────────────────────────────────────────────────
+# Les JSON SemEval sont versionnes (petits), les CSV Amazon non.
+ml/data/colab_export/*
+!ml/data/colab_export/.gitkeep
 *.csv
-*.json
-*.xml
+*.parquet
 
-# Model artifacts
-models/
+# ── Poids de modeles & caches ────────────────────────────────
 *.pt
 *.bin
 *.onnx
+*.safetensors
+model-cache/
+services/absa-api/ate/
+services/absa-api/asc/
 
-# IDE
+# Wheels pre-telechargees pour le build offline de l'API ABSA
+services/absa-api/wheels/*
+!services/absa-api/wheels/.gitkeep
+
+# ── IDE / OS ─────────────────────────────────────────────────
 .vscode/
 .idea/
+.metals/
+.bloop/
 *.swp
 *.swo
-
-# OS
 .DS_Store
 Thumbs.db
-
-# Jupyter
-.ipynb_checkpoints/

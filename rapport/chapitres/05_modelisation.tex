@@ -1,0 +1,220 @@
+\chapter{Modélisation et entraînement sur Google Colab}
+
+\section{Choix d'une infrastructure d'entraînement}
+
+Le réglage fin d'un modèle Transformer est une opération coûteuse en calcul. Sur un
+processeur classique, une époque sur 4\,000~phrases demande plusieurs dizaines de minutes,
+rendant toute recherche d'hyperparamètres impraticable. Le projet s'appuie donc sur
+\textbf{Google Colab}, qui met à disposition un GPU NVIDIA T4 (16~Go de mémoire vidéo)
+gratuitement.
+
+Cette configuration impose deux contraintes. D'abord, l'environnement est
+\textbf{éphémère} : à la fin de la session, le système de fichiers est détruit. Ensuite,
+Colab ne peut pas accéder directement au \texttt{localhost} du poste de travail, ce qui
+complique la remontée des métriques vers un serveur MLflow local --- difficulté traitée au
+chapitre~\ref{chap:mlflow}.
+
+\section{Architecture des modèles}
+
+Les deux modèles partagent le même encodeur \texttt{distilbert-base-uncased} (6~couches,
+768~dimensions cachées, 12~têtes d'attention, environ 66~millions de paramètres) mais
+diffèrent par leur tête de classification.
+
+\subsection{Modèle ATE : classification de tokens}
+
+La tête ATE applique une projection linéaire à \textbf{chaque} vecteur de la séquence de
+sortie, produisant un tenseur de logits de dimension
+$(\text{batch}, \text{longueur}, 3)$.
+
+\begin{lstlisting}[language=Python,caption={Architecture du modèle ATE}]
+class ATEModel(nn.Module):
+    def __init__(self, config, num_labels=3, dropout=0.2):
+        super().__init__()
+        self.distilbert = DistilBertModel(config)
+        self.dropout    = nn.Dropout(dropout)
+        self.classifier = nn.Linear(config.dim, num_labels)
+
+    def forward(self, input_ids, attention_mask, **kwargs):
+        out = self.distilbert(input_ids=input_ids, attention_mask=attention_mask)
+        # last_hidden_state : (batch, seq_len, 768) -> (batch, seq_len, 3)
+        return self.classifier(self.dropout(out.last_hidden_state))
+\end{lstlisting}
+
+\subsection{Modèle ASC : classification de séquence}
+
+La tête ASC n'exploite que la représentation du token \texttt{[CLS]}, qui agrège
+l'information de la paire (phrase, aspect). Une couche intermédiaire avec activation
+\textsc{ReLU} précède le classifieur final, conformément à la pratique usuelle pour les
+têtes de classification de séquence.
+
+\begin{lstlisting}[language=Python,caption={Architecture du modèle ASC}]
+class ASCModel(nn.Module):
+
+    def forward(self, input_ids, attention_mask, **kwargs):
+        out     = self.distilbert(input_ids=input_ids, attention_mask=attention_mask)
+        cls_out = out.last_hidden_state[:, 0]          # token [CLS]
+        pooled  = self.dropout(torch.relu(self.pre_classifier(cls_out)))
+        return self.classifier(pooled)
+\end{lstlisting}
+
+\section{Stratégie d'entraînement}
+
+Quatre générations de modèles se sont succédé, chacune corrigeant une faiblesse identifiée
+sur la précédente. Cette démarche itérative, entièrement tracée dans MLflow, constitue le
+cœur de la contribution expérimentale du projet.
+
+\subsection{Techniques de régularisation mises en œuvre}
+
+\begin{description}[leftmargin=0pt,style=nextline,itemsep=5pt]
+  \item[Décroissance du taux d'apprentissage par couche (LLRD, facteur 0{,}9)]
+  Les couches basses de l'encodeur, qui encodent des régularités linguistiques générales,
+  reçoivent un taux d'apprentissage plus faible que les couches hautes, spécialisées sur la
+  tâche. Le taux de la couche $i$ vaut $\eta_i = \eta_{\text{base}} \times 0{,}9^{\,n-i}$.
+  Cette technique limite l'oubli catastrophique des connaissances acquises au
+  pré-entraînement.
+
+  \item[Lissage des étiquettes (\textit{label smoothing})]
+  La cible \textit{one-hot} est adoucie : la classe correcte reçoit $1-\varepsilon$ et la
+  masse $\varepsilon$ est répartie sur les autres. Avec $\varepsilon = 0{,}05$ pour ATE et
+  $0{,}1$ pour ASC, le modèle évite les prédictions excessivement confiantes et généralise
+  mieux.
+
+  \item[Arrêt anticipé (\textit{early stopping}, patience 3)]
+  L'entraînement s'interrompt si la métrique de validation ne progresse plus pendant
+  trois époques consécutives, et les poids de la meilleure époque sont restaurés.
+
+  \item[Accumulation de gradient (facteur 2)]
+  Les gradients de deux lots de taille 16 sont accumulés avant la mise à jour des poids,
+  simulant une taille de lot effective de 32 sans dépassement de la mémoire GPU.
+
+  \item[Décroissance des poids ($0{,}05$) et \textit{dropout} ($0{,}2$)]
+  Régularisations classiques appliquées respectivement à l'optimiseur AdamW et aux couches
+  cachées comme à la tête de classification.
+\end{description}
+
+\subsection{Hyperparamètres de la configuration finale}
+
+\begin{table}[htbp]
+\centering
+\caption{Hyperparamètres des modèles de génération v4 (valeurs issues de MLflow)}
+\label{tab:hyperparams}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Hyperparamètre} & \textbf{ATE v4} & \textbf{ASC v4} \\
+\midrule
+Encodeur                     & \multicolumn{2}{c}{\texttt{distilbert-base-uncased}} \\
+Longueur maximale            & \multicolumn{2}{c}{128 tokens} \\
+Taille de lot                & 16 & 16 \\
+Accumulation de gradient     & 2 & 2 \\
+Taux d'apprentissage         & $5 \times 10^{-5}$ & $3 \times 10^{-5}$ \\
+Décroissance par couche      & 0{,}9 & 0{,}9 \\
+Décroissance des poids       & 0{,}05 & 0{,}05 \\
+\textit{Dropout} (caché / tête) & 0{,}2 / 0{,}2 & 0{,}2 / 0{,}2 \\
+Lissage des étiquettes       & 0{,}05 & 0{,}10 \\
+Proportion de préchauffage   & 0{,}1 & 0{,}1 \\
+Époques maximales            & 12 & 8 \\
+Patience                     & 3 & 3 \\
+Poids de classe              & $[1{,}0;\,3{,}0;\,2{,}0]$ & $[0{,}762;\,1{,}463;\,1{,}112]$ \\
+\midrule
+\textbf{Meilleure époque}    & \textbf{5} & \textbf{7} \\
+\textbf{Durée d'entraînement} & \textbf{2{,}7 min} & \textbf{4{,}1 min} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\figimg{colab_training.png}{0.9}{Exécution du carnet d'entraînement sur Google Colab (GPU T4)}{colab}
+
+\section{Résultats de l'entraînement}
+
+\subsection{Évolution entre les générations}
+
+Le tableau~\ref{tab:generations} retrace les performances de validation des quatre
+générations, telles qu'enregistrées dans MLflow.
+
+\begin{table}[htbp]
+\centering
+\caption{Évolution des performances de validation entre générations}
+\label{tab:generations}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{1.6cm}cccX}
+\toprule
+\textbf{Génération} & \textbf{Exactitude} & \textbf{F1} & \textbf{Perte} & \textbf{Évolution apportée} \\
+\midrule
+\multicolumn{5}{l}{\textit{Modèle ATE}}\\
+v1 & 0{,}9403 & --- & 0{,}1668 & Configuration de référence, 10 époques \\
+v3 & 0{,}9323 & --- & 0{,}2849 & 25 époques : surapprentissage (perte $\times 4$) \\
+v4 & \textbf{0{,}9549} & \textbf{0{,}7990} & 0{,}4114 & LLRD, poids de classe, arrêt anticipé \\
+\midrule
+\multicolumn{5}{l}{\textit{Modèle ASC}}\\
+v1 & 0{,}7964 & --- & 0{,}5433 & Configuration de référence, 10 époques \\
+v4 & \textbf{0{,}8038} & \textbf{0{,}7482} & 0{,}8178 & LLRD, lissage, poids de classe \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\remarque{La génération v3 illustre un enseignement important. En portant l'entraînement
+d'ATE à 25~époques, la perte d'entraînement est tombée à $0{,}033$ tandis que la perte de
+validation grimpait à $0{,}662$ : un cas manuel de surapprentissage. C'est ce constat,
+visible immédiatement dans les courbes MLflow, qui a motivé l'introduction de l'arrêt
+anticipé en v4. Sans traçabilité des expériences, ce diagnostic aurait été bien plus
+laborieux.}
+
+\subsection{Évaluation finale sur le jeu de test}
+
+Les modèles v4 ont été évalués sur la partition de test, strictement disjointe des
+partitions d'entraînement et de validation. L'exécution \texttt{Test-Evaluation} du
+8~novembre 2026 consigne les résultats suivants.
+
+\begin{table}[htbp]
+\centering
+\caption{Performances finales sur le jeu de test SemEval 2014}
+\label{tab:test}
+\begin{tabular}{llcc}
+\toprule
+\textbf{Modèle} & \textbf{Métrique} & \textbf{Valeur} & \textbf{Seuil de production} \\
+\midrule
+\multirow{3}{*}{ATE}
+  & Précision (seqeval) & 0{,}7782 & --- \\
+  & Rappel (seqeval)    & 0{,}8823 & --- \\
+  & \textbf{F1 (seqeval)} & \textbf{0{,}8270} & $\geq 0{,}40$ \ \textcolor{vert}{\textbf{atteint}} \\
+\midrule
+\multirow{2}{*}{ASC}
+  & \textbf{Exactitude} & \textbf{0{,}8197} & $\geq 0{,}65$ \ \textcolor{vert}{\textbf{atteint}} \\
+  & F1 macro            & 0{,}7502 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Analyse des résultats}
+
+Le score F1 de \textbf{0{,}827} obtenu en extraction d'aspects se situe à un niveau
+honorable pour un modèle distillé, et dépasse largement le seuil de promotion fixé à
+$0{,}40$.
+
+La structure de ce score mérite un commentaire. Le \textbf{rappel} ($0{,}8823$) est
+sensiblement supérieur à la \textbf{précision} ($0{,}7782$), ce qui signifie que le modèle
+extrait davantage d'aspects qu'il n'en existe dans l'annotation de référence : il produit
+des faux positifs. Ce comportement est la conséquence directe du poids de classe élevé
+($3{,}0$) affecté à \texttt{B-ASP}, qui rend le modèle volontairement « généreux ».
+
+\remarque{Pour notre cas d'usage, ce déséquilibre est favorable. Manquer un aspect négatif
+signifie ne pas créer le ticket correspondant --- un client insatisfait reste invisible.
+Extraire un aspect superflu produit au pire une ligne de contexte supplémentaire dans la
+description d'un ticket. Le coût d'un faux négatif étant très supérieur à celui d'un faux
+positif, privilégier le rappel est un choix de conception délibéré.}
+
+Du côté de la classification du sentiment, l'exactitude de $0{,}8197$ contraste avec un F1
+macro de $0{,}7502$. Cet écart de près de sept points révèle une performance inégale selon
+les classes : la classe \textbf{neutre}, très minoritaire dans SemEval, reste la plus
+difficile à prédire. Le F1 macro, qui pondère toutes les classes également, en porte la
+trace, tandis que l'exactitude est portée par les classes majoritaires.
+
+
+\section{Exportation des modèles}
+
+À l'issue de l'entraînement, chaque modèle est sérialisé avec son tokeniseur et sa
+configuration dans un répertoire autonome, puis archivé pour téléchargement :
+
+Ces répertoires sont ensuite montés en lecture seule dans le conteneur du microservice
+d'inférence, ce qui évite d'embarquer plus d'un demi-gigaoctet de poids dans l'image
+Docker elle-même.

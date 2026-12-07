@@ -1,0 +1,141 @@
+\chapter{Observabilité : Prometheus et Grafana}
+
+\section{Pourquoi instrumenter}
+
+Une chaîne distribuée de huit services ne peut être exploitée à l'aveugle. Lorsqu'un ticket
+n'apparaît pas dans le CRM, la cause peut se situer à chaque maillon : l'injecteur n'émet
+plus, le courtier a perdu le groupe de consommateurs, l'inférence est saturée, ou l'API du
+CRM rejette l'écriture. Sans métriques, le diagnostic se réduit à la lecture séquentielle
+de journaux. L'instrumentation répond ici à trois besoins : le \textbf{diagnostic} des
+pannes, la \textbf{mesure de performance} --- en particulier la latence systémique --- et
+le \textbf{suivi métier}, à savoir le volume de tickets produits et la répartition des
+sentiments détectés.
+
+\section{Architecture de collecte}
+
+Prometheus fonctionne selon un modèle de collecte active (\textit{pull}) : il interroge
+périodiquement un point d'entrée \texttt{/metrics} exposé par chaque service instrumenté.
+Ce modèle, inverse de celui des agents qui poussent leurs données, simplifie la
+configuration des services, qui n'ont pas à connaître l'adresse du collecteur.
+
+\begin{lstlisting}[caption={Configuration des cibles Prometheus}]
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: "fastapi-absa"
+    static_configs:
+      - targets: ["fastapi-absa:8000"]
+
+  - job_name: "consumer-python"
+    static_configs:
+      - targets: ["consumer-python:8081"]
+\end{lstlisting}
+
+\figimg{prometheus_targets.png}{0.92}{Cibles Prometheus : les deux services instrumentés sont actifs}{promtargets}
+
+\section{Métriques exposées}
+
+\subsection{Typologie}
+
+Trois types de métriques sont mobilisés, aux sémantiques distinctes.
+
+\subsection{Inventaire}
+
+\begin{table}[htbp]
+\centering
+\caption{Métriques exposées par la plateforme}
+\label{tab:metriques}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}p{1.7cm}X}
+\toprule
+\textbf{Métrique} & \textbf{Type} & \textbf{Signification} \\
+\midrule
+\multicolumn{3}{l}{\textit{Microservice ABSA}}\\
+\texttt{absa\_model\_loaded} & Gauge & 1 si les modèles sont chargés \\
+\texttt{absa\_requests\_total} & Counter & Requêtes d'analyse reçues \\
+\texttt{absa\_aspects\_total\{sentiment\}} & Counter & Aspects extraits, ventilés par polarité \\
+\texttt{absa\_inference\_seconds} & Histogram & Latence du pipeline complet \\
+\texttt{absa\_ate\_seconds} & Histogram & Latence de l'extraction seule \\
+\texttt{absa\_asc\_seconds} & Histogram & Latence de la classification seule \\
+\midrule
+\multicolumn{3}{l}{\textit{Consommateur}}\\
+\texttt{kafka\_messages\_consumed\_total} & Counter & Messages lus depuis le bus \\
+\texttt{kafka\_messages\_error\_total} & Counter & Erreurs de traitement \\
+\texttt{espocrm\_tickets\_created\_total} & Counter & Tickets créés dans le CRM \\
+\texttt{kafka\_message\_processing\_seconds} & Histogram & Latence systémique de bout en bout \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La décomposition de la latence en trois histogrammes --- pipeline complet, ATE seul, ASC
+seul --- n'est pas redondante. Elle permet d'attribuer un ralentissement à l'étape
+responsable, information indispensable pour cibler une optimisation.
+
+\subsection{Étiquetage des séries}
+
+La métrique \texttt{absa\_aspects\_total} est ventilée par une étiquette
+\texttt{sentiment}, ce qui engendre trois séries temporelles distinctes à partir d'une
+seule déclaration :
+
+\begin{lstlisting}[language=Python,caption={Métrique étiquetée par polarité}]
+ASPECTS_EXTRACTED = Counter("absa_aspects_total",
+                            "Nombre total d'aspects extraits",
+                            ["sentiment"])
+# a l'usage :
+ASPECTS_EXTRACTED.labels(sentiment=sentiment).inc()
+\end{lstlisting}
+
+Cette ventilation alimente directement le suivi métier : l'évolution de la part d'aspects
+négatifs constitue un indicateur de satisfaction client agrégé, observable en continu.
+
+\section{Le tableau de bord Grafana}
+
+\subsection{Provisionnement comme code}
+
+Le tableau de bord et sa source de données ne sont pas configurés manuellement dans
+l'interface : ils sont décrits par des fichiers montés dans le conteneur, selon le
+principe de l'\textit{infrastructure as code}.
+
+
+Un redéploiement sur une machine vierge restitue ainsi le tableau de bord à l'identique,
+sans aucune manipulation.
+
+\subsection{Composition du tableau de bord}
+
+Le tableau \textit{OmniSentiment --- ABSA Pipeline} se compose de quatorze panneaux,
+organisés en deux niveaux de lecture : une rangée d'indicateurs synthétiques en tête, puis
+des séries temporelles détaillées.
+
+\subsection{Calcul des quantiles}
+
+L'expression de calcul de latence mérite un commentaire, car elle est au cœur du suivi de
+performance :
+
+\begin{lstlisting}[caption={Quantile 95 de la latence d'inférence}]
+histogram_quantile(0.95, rate(absa_inference_seconds_bucket[5m]))
+\end{lstlisting}
+
+La fonction \texttt{rate(...[5m])} calcule le taux d'accroissement par seconde de chaque
+intervalle de l'histogramme sur une fenêtre glissante de cinq minutes.
+\texttt{histogram\_quantile} interpole ensuite le quantile demandé à partir de ces
+intervalles.
+
+Le choix du quantile 95 plutôt que de la moyenne est délibéré. Une moyenne masque les
+valeurs extrêmes : un service dont la latence moyenne est de 800~ms peut, dans 5~\% des
+cas, répondre en 12~secondes --- ce sont ces cas-là que subit l'utilisateur. Le suivi
+simultané de p50, p95 et p99 révèle la dispersion, particulièrement forte ici puisque le
+coût d'un avis dépend du nombre d'aspects qu'il contient.
+
+\figimg{grafana_monitoring.png}{0.95}{Tableau de bord Grafana de la plateforme OmniSentiment}{grafana}
+
+\section{Lecture opérationnelle}
+
+Le tableau de bord répond immédiatement à plusieurs questions d'exploitation. \emph{La
+chaîne fonctionne-t-elle ?} L'indicateur \texttt{absa\_model\_loaded} vaut 1 et les
+compteurs progressent. \emph{Le consommateur suit-il le rythme ?} La comparaison du débit
+de consommation et de celui de l'injecteur révèle l'accumulation de retard. \emph{Où se
+situe le goulot d'étranglement ?} La confrontation des latences ATE et ASC indique
+laquelle des deux étapes domine. \emph{La qualité perçue se dégrade-t-elle ?} Une
+augmentation de la part d'aspects négatifs constitue un signal métier, indépendamment de
+toute considération technique.

@@ -1,0 +1,280 @@
+\relax 
+\providecommand \babel@aux [2]{\global \let \babel@toc \@gobbletwo }
+\@nameuse{bbl@beforestart}
+\catcode `:\active 
+\catcode `;\active 
+\catcode `!\active 
+\catcode `?\active 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\babel@aux{french}{}
+\@writefile{toc}{\contentsline {chapter}{Remerciements}{i}{chapter*.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{Résumé}{ii}{chapter*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{Abstract}{iii}{chapter*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{Table des figures}{viii}{chapter*.5}\protected@file@percent }
+\gdef \LT@i {\LT@entry 
+    {1}{91.6678pt}\LT@entry 
+    {1}{339.20668pt}}
+\@writefile{toc}{\contentsline {chapter}{Liste des abréviations}{ix}{chapter*.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{Introduction générale}{1}{chapter*.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{\numberline {1}Contexte et état de l'art}{3}{chapter.1}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {1.1}Le CRM open source EspoCRM}{3}{section.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {1.2}De l'analyse lexicale aux Transformers}{3}{section.1.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.1}Approches lexicales déterministes}{3}{subsection.1.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.2.2}Architecture Transformer et distillation}{3}{subsection.1.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {1.3}L'analyse de sentiment par aspect (ABSA)}{3}{section.1.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.3.1}Formulation}{3}{subsection.1.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.3.2}Le schéma d'annotation BIO}{4}{subsection.1.3.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1.1}{\ignorespaces Étiquetage BIO d'une phrase annotée}}{4}{table.caption.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {1.3.3}La paire phrase--aspect}{4}{subsection.1.3.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {1.4}Positionnement du projet}{4}{section.1.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1.2}{\ignorespaces Comparatif des approches d'analyse de sentiment}}{4}{table.caption.9}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{tab:comparatif}{{1.2}{4}{Comparatif des approches d'analyse de sentiment}{table.caption.9}{}}
+\@writefile{toc}{\contentsline {chapter}{\numberline {2}Collecte et préparation des données}{5}{chapter.2}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {2.1}Une stratégie à deux corpus}{5}{section.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2.2}SemEval 2014 Task 4 : le corpus d'entraînement}{5}{section.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2.1}Présentation}{5}{subsection.2.2.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2.1}{\ignorespaces Structure d'un enregistrement SemEval annoté}}{5}{lstlisting.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2.2}Chargement en cascade}{5}{subsection.2.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2.3}Volumétrie effective de l'entraînement}{6}{subsection.2.2.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2.1}{\ignorespaces Partitions du corpus d'entraînement (exécution finale)}}{6}{table.caption.10}\protected@file@percent }
+\newlabel{tab:partitions}{{2.1}{6}{Partitions du corpus d'entraînement (exécution finale)}{table.caption.10}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {2.3}Amazon Reviews 2023 : le corpus d'exploitation}{6}{section.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3.1}Présentation}{6}{subsection.2.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3.2}Distribution des notes}{6}{subsection.2.3.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2.2}{\ignorespaces Distribution des notes du corpus Amazon}}{6}{table.caption.11}\protected@file@percent }
+\newlabel{tab:ratings}{{2.2}{6}{Distribution des notes du corpus Amazon}{table.caption.11}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2.2}{\ignorespaces Avis noté 4 étoiles contenant un aspect négatif exploitable}}{6}{lstlisting.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2.4}Prétraitement et construction des exemples}{6}{section.2.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4.1}Filtrage des textes}{6}{subsection.2.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4.2}Normalisation du schéma}{7}{subsection.2.4.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {2.3}{\ignorespaces Normalisation d'une ligne CSV en événement Kafka}}{7}{lstlisting.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4.3}Tokenisation et alignement des étiquettes}{7}{subsection.2.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4.4}Pondération des classes}{7}{subsection.2.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{\numberline {3}Modélisation et entraînement sur Google Colab}{8}{chapter.3}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {3.1}Choix d'une infrastructure d'entraînement}{8}{section.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3.2}Architecture des modèles}{8}{section.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2.1}Modèle ATE : classification de tokens}{8}{subsection.3.2.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {3.1}{\ignorespaces Architecture du modèle ATE}}{8}{lstlisting.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2.2}Modèle ASC : classification de séquence}{8}{subsection.3.2.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {3.2}{\ignorespaces Architecture du modèle ASC}}{8}{lstlisting.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3.3}Stratégie d'entraînement}{9}{section.3.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3.1}Techniques de régularisation mises en œuvre}{9}{subsection.3.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3.2}Hyperparamètres de la configuration finale}{9}{subsection.3.3.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3.1}{\ignorespaces Exécution du carnet d'entraînement sur Google Colab (GPU T4)}}{9}{figure.caption.13}\protected@file@percent }
+\newlabel{fig:colab}{{3.1}{9}{Exécution du carnet d'entraînement sur Google Colab (GPU T4)}{figure.caption.13}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3.4}Résultats de l'entraînement}{9}{section.3.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.4.1}Évolution entre les générations}{9}{subsection.3.4.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3.1}{\ignorespaces Hyperparamètres des modèles de génération v4 (valeurs issues de MLflow)}}{10}{table.caption.12}\protected@file@percent }
+\newlabel{tab:hyperparams}{{3.1}{10}{Hyperparamètres des modèles de génération v4 (valeurs issues de MLflow)}{table.caption.12}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3.2}{\ignorespaces Évolution des performances de validation entre générations}}{10}{table.caption.14}\protected@file@percent }
+\newlabel{tab:generations}{{3.2}{10}{Évolution des performances de validation entre générations}{table.caption.14}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.4.2}Évaluation finale sur le jeu de test}{11}{subsection.3.4.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3.3}{\ignorespaces Performances finales sur le jeu de test SemEval 2014}}{11}{table.caption.15}\protected@file@percent }
+\newlabel{tab:test}{{3.3}{11}{Performances finales sur le jeu de test SemEval 2014}{table.caption.15}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.4.3}Analyse des résultats}{11}{subsection.3.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3.5}Exportation des modèles}{11}{section.3.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{\numberline {4}Démarche MLOps avec MLflow}{12}{chapter.4}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\newlabel{chap:mlflow}{{4}{12}{Démarche MLOps avec MLflow}{chapter.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4.1}Pourquoi une plateforme de suivi d'expériences}{12}{section.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4.2}Une topologie Colab $\rightarrow $ poste local}{12}{section.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2.1}Le problème de connectivité}{12}{subsection.4.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2.2}Cloudflare Tunnel}{12}{subsection.4.2.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4.1}{\ignorespaces Démarrage du serveur MLflow et du tunnel}}{12}{lstlisting.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2.3}Mécanisme de repli}{13}{subsection.4.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4.3}Organisation du suivi}{13}{section.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3.1}Structure des exécutions}{13}{subsection.4.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3.2}Éléments journalisés}{13}{subsection.4.3.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4.2}{\ignorespaces Journalisation d'une exécution d'entraînement}}{13}{lstlisting.4.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4.1}{\ignorespaces Interface MLflow : liste des exécutions de l'expérience ABSA-DistilBERT}}{13}{figure.caption.16}\protected@file@percent }
+\newlabel{fig:mlflowexp}{{4.1}{13}{Interface MLflow : liste des exécutions de l'expérience ABSA-DistilBERT}{figure.caption.16}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4.2}{\ignorespaces Comparaison des courbes d'apprentissage entre générations}}{14}{figure.caption.17}\protected@file@percent }
+\newlabel{fig:mlflowcompare}{{4.2}{14}{Comparaison des courbes d'apprentissage entre générations}{figure.caption.17}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4.4}Registre de modèles et promotion}{14}{section.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4.1}Modèles enregistrés}{14}{subsection.4.4.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4.1}{\ignorespaces État du registre de modèles MLflow}}{14}{table.caption.18}\protected@file@percent }
+\newlabel{tab:registry}{{4.1}{14}{État du registre de modèles MLflow}{table.caption.18}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4.2}Promotion conditionnée par les métriques}{14}{subsection.4.4.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4.2}{\ignorespaces Seuils de promotion vers le stade Production}}{14}{table.caption.19}\protected@file@percent }
+\newlabel{tab:seuils}{{4.2}{14}{Seuils de promotion vers le stade Production}{table.caption.19}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {4.3}{\ignorespaces Promotion automatique conditionnée}}{14}{lstlisting.4.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4.3}{\ignorespaces Registre de modèles MLflow et stades de déploiement}}{15}{figure.caption.20}\protected@file@percent }
+\newlabel{fig:mlflowreg}{{4.3}{15}{Registre de modèles MLflow et stades de déploiement}{figure.caption.20}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4.5}Persistance et organisation du dépôt}{15}{section.4.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{\numberline {5}Architecture de la plateforme temps réel}{16}{chapter.5}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {5.1}Vue d'ensemble}{16}{section.5.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5.1}{\ignorespaces Architecture générale de la plateforme OmniSentiment}}{16}{figure.caption.21}\protected@file@percent }
+\newlabel{fig:archi}{{5.1}{16}{Architecture générale de la plateforme OmniSentiment}{figure.caption.21}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5.2}Inventaire des services}{16}{section.5.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5.1}{\ignorespaces Les huit services de la plateforme}}{16}{table.caption.22}\protected@file@percent }
+\newlabel{tab:services}{{5.1}{16}{Les huit services de la plateforme}{table.caption.22}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5.3}Organisation du dépôt}{16}{section.5.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {5.1}{\ignorespaces Arborescence du projet}}{16}{lstlisting.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5.4}Choix de conception transverses}{17}{section.5.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4.1}Découplage par le bus d'événements}{17}{subsection.5.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4.2}Séparation de l'inférence et de l'orchestration}{17}{subsection.5.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4.3}Externalisation de la configuration}{17}{subsection.5.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4.4}Démarrage ordonné par contrôles de santé}{17}{subsection.5.4.4}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {5.2}{\ignorespaces Contrôle de santé du microservice d'inférence}}{17}{lstlisting.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4.5}Persistance par volumes nommés}{18}{subsection.5.4.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{\numberline {6}Injecteur de charge et bus Apache Kafka}{19}{chapter.6}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {6.1}Apache Kafka en mode KRaft}{19}{section.6.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1.1}Abandon de Zookeeper}{19}{subsection.6.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1.2}Configuration du courtier}{19}{subsection.6.1.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {6.1}{\ignorespaces Configuration Kafka en mode KRaft}}{19}{lstlisting.6.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1.3}La question des écouteurs annoncés}{19}{subsection.6.1.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {6.1}{\ignorespaces Écouteurs Kafka selon l'origine du client}}{19}{table.caption.23}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1.4}Rétention et contrôle de santé}{20}{subsection.6.1.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6.2}L'injecteur de charge Python}{20}{section.6.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2.1}Rôle et principe}{20}{subsection.6.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2.2}Connexion résiliente au démarrage}{20}{subsection.6.2.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {6.2}{\ignorespaces Attente active du courtier Kafka}}{20}{lstlisting.6.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2.3}Détection automatique du format de source}{20}{subsection.6.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2.4}Émission par lots et paramétrage}{20}{subsection.6.2.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2.5}Format de l'événement publié}{20}{subsection.6.2.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {6.2}{\ignorespaces Paramètres de l'injecteur}}{21}{table.caption.24}\protected@file@percent }
+\newlabel{tab:injecteur}{{6.2}{21}{Paramètres de l'injecteur}{table.caption.24}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {6.3}{\ignorespaces Événement JSON publié dans Kafka}}{21}{lstlisting.6.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {6.1}{\ignorespaces Journal de l'injecteur : émission des lots vers Kafka}}{21}{figure.caption.25}\protected@file@percent }
+\newlabel{fig:producerlogs}{{6.1}{21}{Journal de l'injecteur : émission des lots vers Kafka}{figure.caption.25}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6.3}Comportement observé}{21}{section.6.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {6.4}{\ignorespaces Extrait du journal de l'injecteur}}{21}{lstlisting.6.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{\numberline {7}Microservice d'inférence ABSA}{22}{chapter.7}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {7.1}Conception du service}{22}{section.7.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.1.1}Points d'entrée exposés}{22}{subsection.7.1.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {7.1}{\ignorespaces Points d'entrée du microservice ABSA}}{22}{table.caption.26}\protected@file@percent }
+\newlabel{tab:endpoints}{{7.1}{22}{Points d'entrée du microservice ABSA}{table.caption.26}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.1.2}Chargement des modèles au démarrage}{22}{subsection.7.1.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {7.1}{\ignorespaces Chargement unique des modèles au démarrage}}{22}{lstlisting.7.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7.2}Le pipeline d'inférence en deux étapes}{22}{section.7.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2.1}Segmentation en phrases}{22}{subsection.7.2.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {7.2}{\ignorespaces Segmentation du texte en phrases}}{23}{lstlisting.7.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2.2}Étape 1 --- Extraction des aspects}{23}{subsection.7.2.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {7.3}{\ignorespaces Extraction des aspects et reconstruction BIO}}{23}{lstlisting.7.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2.3}Étape 2 --- Classification du sentiment}{23}{subsection.7.2.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {7.4}{\ignorespaces Classification du sentiment d'un aspect}}{23}{lstlisting.7.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2.4}Déduplication}{24}{subsection.7.2.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2.5}Complexité du pipeline}{24}{subsection.7.2.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7.3}Exemple d'utilisation}{24}{section.7.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {7.5}{\ignorespaces Requête d'analyse et réponse du service}}{24}{lstlisting.7.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {7.1}{\ignorespaces Documentation interactive Swagger du microservice ABSA}}{24}{figure.caption.27}\protected@file@percent }
+\newlabel{fig:swagger}{{7.1}{24}{Documentation interactive Swagger du microservice ABSA}{figure.caption.27}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7.4}Construction hors ligne de l'environnement}{24}{section.7.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.4.1}Le problème rencontré}{25}{subsection.7.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.4.2}La solution adoptée}{25}{subsection.7.4.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {7.6}{\ignorespaces Téléchargement ciblé des roues depuis l'hôte}}{25}{lstlisting.7.6}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {7.7}{\ignorespaces Installation hors ligne dans un environnement virtuel persistant}}{25}{lstlisting.7.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{\numberline {8}Consommateur et intégration à EspoCRM}{26}{chapter.8}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {8.1}Rôle du consommateur}{26}{section.8.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {8.1}{\ignorespaces Configuration du consommateur Kafka}}{26}{lstlisting.8.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8.2}L'API REST d'EspoCRM}{26}{section.8.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {8.2.1}Authentification}{26}{subsection.8.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {8.2.2}Création d'un ticket}{26}{subsection.8.2.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {8.2}{\ignorespaces Création d'un ticket dans EspoCRM}}{26}{lstlisting.8.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8.3}La règle de priorisation}{26}{section.8.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {8.3.1}Filtrage des aspects négatifs}{27}{subsection.8.3.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {8.3}{\ignorespaces Sélection et tri des aspects négatifs}}{27}{lstlisting.8.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {8.3.2}Détermination de la priorité}{27}{subsection.8.3.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {8.4}{\ignorespaces Règle de calcul de la priorité}}{27}{lstlisting.8.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {8.1}{\ignorespaces Matrice de priorisation des tickets}}{27}{table.caption.28}\protected@file@percent }
+\newlabel{tab:priorite}{{8.1}{27}{Matrice de priorisation des tickets}{table.caption.28}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {8.3.3}Composition de la description}{27}{subsection.8.3.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {8.5}{\ignorespaces Construction de la description du ticket}}{27}{lstlisting.8.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8.4}Exemple de ticket généré}{28}{section.8.4}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {8.6}{\ignorespaces Ticket créé pour un avis à cinq aspects négatifs}}{28}{lstlisting.8.6}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8.1}{\ignorespaces Liste des tickets générés automatiquement dans EspoCRM}}{28}{figure.caption.29}\protected@file@percent }
+\newlabel{fig:espotickets}{{8.1}{28}{Liste des tickets générés automatiquement dans EspoCRM}{figure.caption.29}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {8.5}Instrumentation et gestion des erreurs}{28}{section.8.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {8.5.1}Métriques exposées}{28}{subsection.8.5.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8.2}{\ignorespaces Détail d'un ticket : aspects négatifs, confiances et phrases d'origine}}{29}{figure.caption.30}\protected@file@percent }
+\newlabel{fig:espoticketview}{{8.2}{29}{Détail d'un ticket : aspects négatifs, confiances et phrases d'origine}{figure.caption.30}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {8.7}{\ignorespaces Déclaration des métriques du consommateur}}{29}{lstlisting.8.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {8.5.2}Isolation des défaillances}{29}{subsection.8.5.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {8.8}{\ignorespaces Boucle de consommation protégée}}{29}{lstlisting.8.8}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8.3}{\ignorespaces Journal du consommateur : analyse ABSA et création des tickets}}{30}{figure.caption.31}\protected@file@percent }
+\newlabel{fig:consumerlogs}{{8.3}{30}{Journal du consommateur : analyse ABSA et création des tickets}{figure.caption.31}{}}
+\@writefile{toc}{\contentsline {chapter}{\numberline {9}Observabilité : Prometheus et Grafana}{31}{chapter.9}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {9.1}Pourquoi instrumenter}{31}{section.9.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {9.2}Architecture de collecte}{31}{section.9.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {9.1}{\ignorespaces Configuration des cibles Prometheus}}{31}{lstlisting.9.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9.1}{\ignorespaces Cibles Prometheus : les deux services instrumentés sont actifs}}{31}{figure.caption.32}\protected@file@percent }
+\newlabel{fig:promtargets}{{9.1}{31}{Cibles Prometheus : les deux services instrumentés sont actifs}{figure.caption.32}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {9.3}Métriques exposées}{31}{section.9.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.3.1}Typologie}{31}{subsection.9.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.3.2}Inventaire}{31}{subsection.9.3.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {9.1}{\ignorespaces Métriques exposées par la plateforme}}{32}{table.caption.33}\protected@file@percent }
+\newlabel{tab:metriques}{{9.1}{32}{Métriques exposées par la plateforme}{table.caption.33}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.3.3}Étiquetage des séries}{32}{subsection.9.3.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {9.2}{\ignorespaces Métrique étiquetée par polarité}}{32}{lstlisting.9.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {9.4}Le tableau de bord Grafana}{32}{section.9.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.4.1}Provisionnement comme code}{32}{subsection.9.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.4.2}Composition du tableau de bord}{32}{subsection.9.4.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.4.3}Calcul des quantiles}{32}{subsection.9.4.3}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {9.3}{\ignorespaces Quantile 95 de la latence d'inférence}}{33}{lstlisting.9.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9.2}{\ignorespaces Tableau de bord Grafana de la plateforme OmniSentiment}}{33}{figure.caption.34}\protected@file@percent }
+\newlabel{fig:grafana}{{9.2}{33}{Tableau de bord Grafana de la plateforme OmniSentiment}{figure.caption.34}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {9.5}Lecture opérationnelle}{33}{section.9.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{\numberline {10}Déploiement, résultats et validation}{34}{chapter.10}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\newlabel{chap:resultats}{{10}{34}{Déploiement, résultats et validation}{chapter.10}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.1}Procédure de déploiement}{34}{section.10.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {10.1}{\ignorespaces Déploiement de la plateforme}}{34}{lstlisting.10.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10.1}{\ignorespaces État des huit conteneurs après déploiement}}{34}{figure.caption.35}\protected@file@percent }
+\newlabel{fig:dockerps}{{10.1}{34}{État des huit conteneurs après déploiement}{figure.caption.35}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.2}Validation de bout en bout}{34}{section.10.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.2.1}Protocole}{34}{subsection.10.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.2.2}État des services}{34}{subsection.10.2.2}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {10.2}{\ignorespaces État des conteneurs après démarrage}}{34}{lstlisting.10.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.2.3}Contrôles réalisés}{34}{subsection.10.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.2.4}Trace d'exécution complète}{34}{subsection.10.2.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10.1}{\ignorespaces Résultats des contrôles de bout en bout}}{35}{table.caption.36}\protected@file@percent }
+\newlabel{tab:validation}{{10.1}{35}{Résultats des contrôles de bout en bout}{table.caption.36}{}}
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {10.3}{\ignorespaces Journal du consommateur lors de la validation}}{35}{lstlisting.10.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {10.3}Mesures de performance}{35}{section.10.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.3.1}Métriques relevées}{35}{subsection.10.3.1}\protected@file@percent }
+\@writefile{lol}{\contentsline {lstlisting}{\numberline {10.4}{\ignorespaces Relevé des compteurs Prometheus}}{35}{lstlisting.10.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10.2}{\ignorespaces Synthèse des mesures de la session de validation}}{35}{table.caption.37}\protected@file@percent }
+\newlabel{tab:mesures}{{10.2}{35}{Synthèse des mesures de la session de validation}{table.caption.37}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.3.2}Analyse de la latence}{35}{subsection.10.3.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10.3}{\ignorespaces Décomposition de la latence sur deux avis réels}}{36}{table.caption.38}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {10.3.3}Le différentiel producteur--consommateur}{36}{subsection.10.3.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {10.4}Difficultés rencontrées et résolution}{36}{section.10.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10.4}{\ignorespaces Difficultés rencontrées et solutions apportées}}{36}{table.caption.39}\protected@file@percent }
+\newlabel{tab:difficultes}{{10.4}{36}{Difficultés rencontrées et solutions apportées}{table.caption.39}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10.5}Synthèse de l'atteinte des objectifs}{37}{section.10.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10.5}{\ignorespaces Atteinte des objectifs fixés}}{37}{table.caption.40}\protected@file@percent }
+\newlabel{tab:objectifs}{{10.5}{37}{Atteinte des objectifs fixés}{table.caption.40}{}}
+\@writefile{toc}{\contentsline {chapter}{\numberline {11}Bilan critique et perspectives}{38}{chapter.11}\protected@file@percent }
+\@writefile{lof}{\addvspace {10\p@ }}
+\@writefile{lot}{\addvspace {10\p@ }}
+\@writefile{toc}{\contentsline {section}{\numberline {11.1}Apports du travail}{38}{section.11.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {11.2}Limites identifiées}{38}{section.11.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {11.2.1}Limites du modèle}{38}{subsection.11.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {11.2.2}Limites de l'architecture}{38}{subsection.11.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {11.3}Perspectives d'évolution}{38}{section.11.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {11.3.1}Court terme}{38}{subsection.11.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {11.3.2}Moyen et long terme}{39}{subsection.11.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{Conclusion générale}{40}{chapter*.41}\protected@file@percent }
+\@writefile{toc}{\contentsline {chapter}{Bibliographie et webographie}{41}{chapter*.42}\protected@file@percent }
+\gdef \@abspage@last{51}

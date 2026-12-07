@@ -1,0 +1,175 @@
+\chapter{Injecteur de charge et bus Apache Kafka}
+
+\section{Apache Kafka en mode KRaft}
+
+\subsection{Abandon de Zookeeper}
+
+Historiquement, un cluster Kafka nécessitait un service Zookeeper distinct pour stocker les
+métadonnées du cluster, élire le contrôleur et suivre l'appartenance des courtiers. Cette
+dépendance imposait d'exploiter deux systèmes distribués au lieu d'un.
+
+Le mode \textbf{KRaft} (\textit{Kafka Raft}), stabilisé depuis Kafka 3.3, internalise la
+gestion des métadonnées dans Kafka lui-même au moyen d'un journal répliqué géré par
+l'algorithme de consensus Raft. Le projet adopte ce mode, pour trois bénéfices directs :
+un conteneur en moins à exploiter, un démarrage plus rapide, et une configuration
+sensiblement simplifiée.
+
+\subsection{Configuration du courtier}
+
+Un même processus assume ici les deux rôles de courtier et de contrôleur, ce qui est adapté
+à un déploiement mono-nœud.
+
+\begin{lstlisting}[caption={Configuration Kafka en mode KRaft}]
+kafka:
+  image: apache/kafka:latest
+  ports: ["9092:9092", "29092:29092"]
+  environment:
+    KAFKA_PROCESS_ROLES: broker,controller
+    KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:29092
+    KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+    KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+    KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+\end{lstlisting}
+
+\subsection{La question des écouteurs annoncés}
+
+Le point le plus délicat de cette configuration concerne les \textit{listeners}. Kafka ne
+se contente pas d'accepter une connexion : lors de la phase d'amorçage, il \emph{renvoie au
+client} l'adresse à laquelle il doit se reconnecter pour atteindre le chef de partition.
+Cette adresse est celle déclarée dans \texttt{KAFKA\_ADVERTISED\_LISTENERS}.
+
+Or les deux catégories de clients du projet ne voient pas le courtier à la même adresse :
+
+\begin{table}[htbp]
+\centering
+\caption{Écouteurs Kafka selon l'origine du client}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.6cm}X}
+\toprule
+\textbf{Écouteur} & \textbf{Adresse annoncée} & \textbf{Port hôte} & \textbf{Client concerné} \\
+\midrule
+\texttt{PLAINTEXT} & \texttt{kafka:9092} & 9092 & Conteneurs du réseau Docker (injecteur, consommateur) \\
+\texttt{EXTERNAL} & \texttt{localhost:29092} & 29092 & Outils exécutés sur la machine hôte (débogage) \\
+\texttt{CONTROLLER} & \texttt{kafka:9093} & --- & Quorum Raft interne \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\remarque{Déclarer un seul écouteur sur \texttt{localhost:9092} provoquerait un échec
+silencieux et déroutant : l'injecteur se connecterait correctement lors de l'amorçage,
+puis recevrait l'instruction de se reconnecter à \texttt{localhost}, qui dans son propre
+conteneur ne désigne pas Kafka mais lui-même. La double déclaration résout ce problème.}
+
+\subsection{Rétention et contrôle de santé}
+
+La rétention est fixée à 168~heures, soit sept jours. Un message consommé n'est donc pas
+effacé : il reste disponible, ce qui permet de rejouer l'intégralité d'un flux après
+correction d'un défaut dans le traitement --- une propriété précieuse en phase de mise au
+point.
+
+Le contrôle de santé interroge l'API du courtier au moyen du script
+\texttt{kafka-broker-api-versions.sh}, toutes les 15~secondes et avec dix tentatives
+avant déclaration d'échec.
+
+
+\section{L'injecteur de charge Python}
+
+\subsection{Rôle et principe}
+
+L'injecteur simule un flux continu de messages clients. Il lit le corpus Amazon, normalise
+chaque avis, puis l'émet vers le sujet \texttt{amazon-reviews} à cadence paramétrable. Il
+tient le rôle que jouerait, en production, un connecteur de boîte aux lettres ou un
+récepteur de \textit{webhooks}.
+
+\subsection{Connexion résiliente au démarrage}
+
+Bien que Docker Compose ordonne le démarrage par contrôle de santé, l'injecteur implémente
+sa propre logique de reprise. Cette redondance est délibérée : elle rend le service
+robuste à un redémarrage isolé du courtier, hors de toute séquence d'orchestration.
+
+\begin{lstlisting}[language=Python,caption={Attente active du courtier Kafka}]
+def wait_for_kafka(max_retries=30, delay=5):
+    for i in range(max_retries):
+        try:
+            producer = KafkaProducer(
+                bootstrap_servers=KAFKA_BROKER,
+                value_serializer=lambda v: json.dumps(v).encode("utf-8"),
+            )
+            return producer
+            time.sleep(delay)
+    raise RuntimeError("Impossible de se connecter a Kafka")
+\end{lstlisting}
+
+La fenêtre de tolérance est de 30~tentatives espacées de 5~secondes, soit deux minutes et
+demie.
+
+\subsection{Détection automatique du format de source}
+
+L'injecteur ne présuppose pas le nom du fichier de données. Il explore le répertoire monté
+et retient le premier fichier CSV ou JSON rencontré, ce qui permet de changer de corpus par
+simple remplacement de fichier, sans reconstruction de l'image.
+
+
+\subsection{Émission par lots et paramétrage}
+
+L'émission procède par lots tirés aléatoirement dans le corpus, séparés par une temporisation.
+Le tirage aléatoire évite que l'ordre du fichier n'introduise un biais temporel dans le
+flux, par exemple une succession d'avis portant tous sur le même produit.
+
+\begin{table}[htbp]
+\centering
+\caption{Paramètres de l'injecteur}
+\label{tab:injecteur}
+\begin{tabular}{llp{6.6cm}}
+\toprule
+\textbf{Variable} & \textbf{Défaut} & \textbf{Effet} \\
+\midrule
+\texttt{BATCH\_SIZE}     & 10 & Nombre d'avis émis par cycle \\
+\texttt{DELAY\_SECONDS}  & 10 & Temporisation entre deux cycles \\
+\texttt{MAX\_MESSAGES}   & 0  & Nombre total d'avis; $0$ signifie illimité \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ces trois paramètres permettent de couvrir plusieurs régimes d'essai : un débit faible et
+régulier pour une démonstration, une rafale intense pour éprouver la capacité d'absorption
+du bus, ou un volume borné pour un test reproductible.
+
+\subsection{Format de l'événement publié}
+
+\begin{lstlisting}[language=Python,caption={Événement JSON publié dans Kafka}]
+{
+  "review_id":     "B07XLX24YH_5237",
+  "product_id":    "B07XLX24YH",
+  "product_title": "Wireless Earbuds Pro",
+  "rating":        2,
+  "text":          "I usually do not use ear buds and favor over-ear headphones..."
+}
+\end{lstlisting}
+
+L'identifiant de l'avis sert de \textbf{clé de partitionnement}. Cette clé garantit que
+tous les messages relatifs à un même avis seraient dirigés vers la même partition, et donc
+traités dans l'ordre par le même consommateur --- propriété sans effet sur un sujet
+mono-partition, mais qui prépare la montée en charge.
+
+\figimg{producer_logs.png}{0.92}{Journal de l'injecteur : émission des lots vers Kafka}{producerlogs}
+
+\section{Comportement observé}
+
+Lors de la validation, l'injecteur a émis 70~avis en sept cycles, à raison de dix messages
+toutes les dix secondes :
+
+\begin{lstlisting}[caption={Extrait du journal de l'injecteur}]
+[PRODUCER] Connecte a Kafka (kafka:9092)
+[PRODUCER] Batch envoye: 10 reviews aleatoires (total: 10)
+[PRODUCER] Batch envoye: 10 reviews aleatoires (total: 20)
+[PRODUCER] Batch envoye: 10 reviews aleatoires (total: 30)
+...
+[PRODUCER] Batch envoye: 10 reviews aleatoires (total: 70)
+\end{lstlisting}
+
+Ce débit d'un message par seconde excède la capacité d'inférence du consommateur sur CPU.
+Le différentiel est précisément ce que le bus absorbe : les messages s'accumulent dans le
+journal et sont traités au rythme du consommateur, sans perte ni rejet. Ce comportement,
+analysé au chapitre~\ref{chap:resultats}, valide concrètement le choix architectural du
+découplage.

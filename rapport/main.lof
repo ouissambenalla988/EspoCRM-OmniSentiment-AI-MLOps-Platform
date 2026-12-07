@@ -1,0 +1,25 @@
+\babel@toc {french}{}\relax 
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {3.1}{\ignorespaces Exécution du carnet d'entraînement sur Google Colab (GPU T4)}}{9}{figure.caption.13}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {4.1}{\ignorespaces Interface MLflow : liste des exécutions de l'expérience ABSA-DistilBERT}}{13}{figure.caption.16}%
+\contentsline {figure}{\numberline {4.2}{\ignorespaces Comparaison des courbes d'apprentissage entre générations}}{14}{figure.caption.17}%
+\contentsline {figure}{\numberline {4.3}{\ignorespaces Registre de modèles MLflow et stades de déploiement}}{15}{figure.caption.20}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {5.1}{\ignorespaces Architecture générale de la plateforme OmniSentiment}}{16}{figure.caption.21}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {6.1}{\ignorespaces Journal de l'injecteur : émission des lots vers Kafka}}{21}{figure.caption.25}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {7.1}{\ignorespaces Documentation interactive Swagger du microservice ABSA}}{24}{figure.caption.27}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {8.1}{\ignorespaces Liste des tickets générés automatiquement dans EspoCRM}}{28}{figure.caption.29}%
+\contentsline {figure}{\numberline {8.2}{\ignorespaces Détail d'un ticket : aspects négatifs, confiances et phrases d'origine}}{29}{figure.caption.30}%
+\contentsline {figure}{\numberline {8.3}{\ignorespaces Journal du consommateur : analyse ABSA et création des tickets}}{30}{figure.caption.31}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {9.1}{\ignorespaces Cibles Prometheus : les deux services instrumentés sont actifs}}{31}{figure.caption.32}%
+\contentsline {figure}{\numberline {9.2}{\ignorespaces Tableau de bord Grafana de la plateforme OmniSentiment}}{33}{figure.caption.34}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {10.1}{\ignorespaces État des huit conteneurs après déploiement}}{34}{figure.caption.35}%
+\addvspace {10\p@ }

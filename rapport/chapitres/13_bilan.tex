@@ -1,0 +1,100 @@
+\chapter{Bilan critique et perspectives}
+
+\section{Apports du travail}
+
+La contribution principale réside dans l'\textbf{intégration de bout en bout} d'une chaîne
+complète, de la donnée brute jusqu'à l'action métier. Chacune des briques mobilisées est
+documentée individuellement; leur assemblage cohérent, avec la gestion des dépendances de
+démarrage, de la configuration et de l'observabilité, constitue l'essentiel de la
+difficulté et de la valeur du projet.
+
+Trois choix de conception méritent d'être retenus. Le \textbf{découplage par le bus}
+confère au système une tolérance naturelle au déséquilibre entre production et
+consommation, vérifiée expérimentalement. La \textbf{séparation inférence/orchestration}
+autorise une mise à l'échelle différenciée des deux charges. La \textbf{construction hors
+ligne} par roues pré-téléchargées rend le déploiement déterministe.
+
+Sur le plan de la démarche, la traçabilité MLflow s'est révélée décisive au-delà de son
+rôle documentaire : c'est la visualisation des courbes d'apprentissage qui a permis de
+diagnostiquer immédiatement le surapprentissage de la génération v3, et donc de concevoir
+la v4.
+
+\section{Limites identifiées}
+
+\subsection{Limites du modèle}
+
+Les modèles sont entraînés sur SemEval 2014 (avis sur des ordinateurs portables et des
+restaurants) puis appliqués à des avis d'électronique grand public : ce \textbf{décalage
+de domaine} n'a pu être quantifié, faute d'annotations de référence sur le domaine cible.
+L'écart de sept points entre l'exactitude ($0{,}820$) et le F1 macro ($0{,}750$) traduit
+une \textbf{performance inférieure sur la classe neutre}, sous-représentée dans le corpus.
+La précision ($0{,}778$) en retrait du rappel ($0{,}882$) indique une \textbf{sur-extraction
+d'aspects}, biais assumé pour notre cas d'usage mais réel. Enfin, les modèles sont
+\textbf{monolingues} : un déploiement en contexte marocain ou européen exigerait un
+encodeur multilingue.
+
+\subsection{Limites de l'architecture}
+
+La validation automatique des décalages Kafka établit une sémantique de livraison
+\textbf{au plus une fois}, qui expose à la perte d'un message en cas de panne entre la
+validation et l'écriture dans le CRM. Chaque service est déployé en \textbf{instance
+unique}, sans réplication, le courtier étant mono-nœud. L'\textbf{inférence sur CPU} limite
+le débit soutenable, et le traitement par lots exposé par \texttt{/analyze/batch} n'est pas
+exploité par le consommateur. Enfin, le cycle de vie du modèle s'arrête à l'enregistrement
+dans le registre : \textbf{aucune détection de dérive} ni ré-entraînement automatique n'est
+en place.
+
+\section{Perspectives d'évolution}
+
+\subsection{Court terme}
+
+\begin{description}[leftmargin=0pt,style=nextline,itemsep=3pt]
+  \item[Traitement par lots dans le consommateur]
+  Regrouper les paires phrase--aspect d'un même avis en un unique passage. Sur un avis à
+  24~aspects, cette seule modification remplacerait 24~inférences séquentielles par une ou
+  deux inférences vectorisées, pour un gain de latence attendu d'un facteur 5 à 10.
+
+  \item[Validation manuelle des décalages]
+  Passer à \texttt{enable\_auto\_commit=False} et valider après confirmation d'écriture
+  dans EspoCRM, pour atteindre une sémantique \emph{au moins une fois}. Cette évolution
+  suppose une clé d'idempotence côté ticket, fondée sur l'identifiant de l'avis.
+
+  \item[Alertes Prometheus]
+  Définir des règles sur le retard de consommation, le taux d'erreur et le quantile 99 de
+  la latence, pour passer d'une observabilité passive à une supervision active.
+
+  \item[Enrichissement du ticket]
+  Rattacher le ticket au compte client et au produit concernés, plutôt que de se limiter à
+  une description textuelle.
+\end{description}
+
+\subsection{Moyen et long terme}
+
+\begin{description}[leftmargin=0pt,style=nextline,itemsep=3pt]
+  \item[Ré-entraînement sur le domaine cible]
+  Annoter un échantillon d'avis d'électronique puis poursuivre le réglage fin sur ce
+  corpus, afin de réduire le décalage de domaine.
+
+  \item[Encodeur multilingue]
+  Substituer \texttt{distilbert-base-multilingual-cased} ou XLM-RoBERTa à l'encodeur
+  actuel pour traiter le français et l'arabe, au prix d'une latence accrue.
+
+  \item[Mise à l'échelle horizontale]
+  Augmenter le nombre de partitions du sujet et déployer plusieurs consommateurs dans le
+  même groupe, derrière plusieurs répliques du microservice ABSA.
+
+  \item[Boucle de rétroaction]
+  Exploiter les corrections des agents --- requalification de priorité, fermeture d'un
+  ticket non pertinent --- comme signal d'apprentissage pour le modèle et la règle de
+  priorisation.
+
+  \item[Industrialisation complète du cycle MLOps]
+  Chaîne d'intégration continue déclenchant l'évaluation d'un nouveau modèle, sa promotion
+  conditionnelle et son déploiement progressif, assortie d'une détection de dérive sur la
+  distribution des aspects extraits.
+
+  \item[Orchestration Kubernetes et connecteurs réels]
+  Migrer vers Kubernetes pour la mise à l'échelle automatique et l'auto-réparation, et
+  remplacer l'injecteur de démonstration par des connecteurs effectifs : réception de
+  courriels, \textit{webhooks} de messagerie, interfaces des réseaux sociaux.
+\end{description}

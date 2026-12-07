@@ -1,0 +1,108 @@
+% ===================== PREAMBULE =====================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,top=2.2cm,bottom=2.2cm,left=2.3cm,right=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{amsmath,amssymb}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit,backgrounds}
+\usepackage[hidelinks,breaklinks=true]{hyperref}
+
+% ---------- Couleurs ----------
+\definecolor{bleuensam}{RGB}{0,51,102}
+\definecolor{bleuclair}{RGB}{230,239,247}
+\definecolor{grisfonce}{RGB}{70,70,70}
+\definecolor{grisclair}{RGB}{244,244,244}
+\definecolor{accent}{RGB}{200,60,40}
+\definecolor{vert}{RGB}{35,120,75}
+
+% ---------- Titres ----------
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{bleuensam}}
+  {\filright\large CHAPITRE \thechapter}{6pt}{\LARGE}
+\titlespacing*{\chapter}{0pt}{-30pt}{12pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{bleuensam}}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{grisfonce}}{\thesubsection}{1em}{}
+
+% ---------- En-tetes ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\nouppercase{\leftmark}}
+\fancyhead[R]{\small OmniSentiment}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ---------- Listings code ----------
+\lstdefinestyle{codestyle}{
+  backgroundcolor=\color{grisclair},
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{bleuensam}\bfseries,
+  commentstyle=\color{vert}\itshape,
+  stringstyle=\color{accent},
+  breaklines=true,
+  breakatwhitespace=false,
+  captionpos=b,
+  frame=single,
+  rulecolor=\color{gray!40},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=8pt,
+  showstringspaces=false,
+  tabsize=2,
+  xleftmargin=16pt,
+  framexleftmargin=16pt,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {ç}{{\c c}}1 {É}{{\'E}}1 {î}{{\^i}}1 {ô}{{\^o}}1 {û}{{\^u}}1 {ù}{{\`u}}1
+}
+\lstset{style=codestyle}
+
+% ---------- Figures : image reelle si presente, sinon emplacement reserve ----------
+% \figimg{fichier}{largeur}{legende}{label}
+\newcommand{\figimg}[4]{%
+  \begin{figure}[htbp]
+    \centering
+    \IfFileExists{../images/#1}{%
+      \includegraphics[width=#2\linewidth]{../images/#1}%
+    }{%
+      \fbox{\begin{minipage}[c][0.15\textheight][c]{#2\linewidth}
+        \centering
+        \color{gray}\itshape\small
+        [ Emplacement reserve pour une capture d'ecran ]\\[6pt]
+        \ttfamily images/\detokenize{#1}\\[6pt]
+        \normalfont\itshape\footnotesize #3
+      \end{minipage}}%
+    }
+    \caption{#3}
+    \label{fig:#4}
+  \end{figure}}
+
+% ---------- Encadre remarque ----------
+\newcommand{\remarque}[1]{%
+  \begin{center}
+  \colorbox{bleuclair}{\begin{minipage}{0.94\linewidth}
+  \vspace{4pt}\small\textbf{\color{bleuensam}Remarque.}\ #1\vspace{4pt}
+  \end{minipage}}
+  \end{center}}
+
+\setlength{\emergencystretch}{3em}
+\sloppy
+\newcommand{\chemin}[1]{{\small\path{#1}}}
+\def\UrlBreaks{\do\/\do\_\do\-\do\.}
+\setlength{\parskip}{2pt}
+\renewcommand{\arraystretch}{1.15}
+\captionsetup{font=small,labelfont={bf,color=bleuensam}}

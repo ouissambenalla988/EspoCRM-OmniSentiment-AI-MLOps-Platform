@@ -1,0 +1,190 @@
+\chapter{Démarche MLOps avec MLflow}
+\label{chap:mlflow}
+
+\section{Pourquoi une plateforme de suivi d'expériences}
+
+Un projet d'apprentissage automatique produit rapidement des dizaines de variantes : taux
+d'apprentissage modifié, régularisation ajoutée, nombre d'époques ajusté. Sans outillage,
+la comparaison repose sur des notes manuscrites et des fichiers nommés
+\chemin{model_final_v2_vraiment_final.pt} --- une pratique qui rend la reproductibilité
+illusoire.
+
+MLflow répond à ce besoin par quatre composants, dont trois sont mobilisés ici :
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Tracking} --- journalisation des paramètres, métriques et artefacts de
+  chaque exécution;
+  \item \textbf{Models} --- format d'empaquetage standardisé des modèles;
+  \item \textbf{Model Registry} --- catalogue versionné avec gestion de stades de
+  déploiement.
+\end{itemize}
+
+\section{Une topologie Colab $\rightarrow$ poste local}
+
+\subsection{Le problème de connectivité}
+
+L'entraînement s'exécute sur Colab, dans l'infrastructure Google, tandis que le serveur
+MLflow tourne sur le poste de travail. Or Colab n'a aucun moyen d'atteindre
+\texttt{http://localhost:5000} du poste : les deux machines ne partagent aucun réseau.
+
+Trois options ont été envisagées. Héberger MLflow sur un service géré introduisait un coût
+et une dépendance externe. Journaliser localement dans Colab puis rapatrier les fichiers
+faisait perdre le suivi en temps réel. La solution retenue consiste à \textbf{exposer le
+serveur local via un tunnel}.
+
+\subsection{Cloudflare Tunnel}
+
+Le choix s'est porté sur Cloudflare Tunnel plutôt que sur ngrok, pour trois raisons :
+gratuité sans limitation du nombre de sessions, absence d'obligation de créer un compte, et
+stabilité de l'URL pendant toute la durée de la session.
+
+\begin{lstlisting}[caption={Démarrage du serveur MLflow et du tunnel}]
+# Terminal 1 - serveur MLflow (depuis le dossier ml/)
+mlflow server ^
+    --backend-store-uri sqlite:///mlflow/store/mlflow.db ^
+    --default-artifact-root mlflow-artifacts:/ ^
+    --artifacts-destination ./mlflow/artifacts ^
+    --serve-artifacts ^
+    --host 0.0.0.0 --port 5000 ^
+    --allowed-hosts "localhost:5000,127.0.0.1:5000,*.trycloudflare.com" ^
+    --cors-allowed-origins "http://localhost:5000,https://*.trycloudflare.com"
+
+# Terminal 2 - tunnel public
+cloudflared tunnel --url http://localhost:5000
+# -> https://example-word-word.trycloudflare.com
+\end{lstlisting}
+
+Deux options méritent attention. L'indicateur \texttt{--serve-artifacts} délègue au serveur
+MLflow le stockage des artefacts, ce qui évite d'exiger de Colab un accès direct au système
+de fichiers local. Les options \texttt{--allowed-hosts} et \texttt{--cors-allowed-origins}
+autorisent explicitement le domaine du tunnel : sans elles, MLflow rejette les requêtes
+provenant d'une origine inconnue.
+
+L'URL obtenue est ensuite reportée dans le carnet Colab :
+
+\begin{lstlisting}[language=Python]
+MLFLOW_TRACKING_URI = "https://example-word-word.trycloudflare.com"
+mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
+mlflow.set_experiment("ABSA-DistilBERT")
+\end{lstlisting}
+
+
+\subsection{Mécanisme de repli}
+
+La dépendance à un tunnel introduit un point de fragilité. Le carnet implémente donc un
+repli automatique : si la connexion au serveur de suivi échoue, l'entraînement se poursuit,
+les modèles et métriques sont sauvegardés localement dans Colab et exportés dans une
+archive. Le script \texttt{ml/scripts/register\_from\_colab.py} permet ensuite
+d'enregistrer ces artefacts \textit{a posteriori} dans MLflow.
+
+Cette conception garantit qu'une coupure réseau ne détruit jamais plusieurs dizaines de
+minutes de calcul GPU.
+
+\section{Organisation du suivi}
+
+\subsection{Structure des exécutions}
+
+Chaque session d'entraînement produit trois exécutions distinctes au sein de l'expérience
+\texttt{ABSA-DistilBERT} : une pour l'entraînement ATE, une pour l'entraînement ASC, et une
+troisième nommée \texttt{Test-Evaluation} qui consigne l'évaluation finale sur le jeu de
+test.
+
+La base de suivi contient par ailleurs plusieurs exécutions au statut \texttt{FAILED} ou
+\texttt{KILLED}, correspondant à des sessions Colab interrompues ou à des erreurs de
+configuration. Leur conservation est délibérée : elles documentent les impasses
+rencontrées et évitent de refaire les mêmes essais.
+
+\subsection{Éléments journalisés}
+
+\begin{lstlisting}[language=Python,caption={Journalisation d'une exécution d'entraînement}]
+with mlflow.start_run(run_name="ATE-DistilBERT-v4"):
+    mlflow.log_params({
+        "task": "ATE", "backbone": "distilbert-base-uncased",
+        "learning_rate": 5e-5, "batch_size": 16, "grad_accum": 2,
+        "class_weights": "[1.0, 3.0, 2.0]",
+    })
+
+    for epoch in range(epochs):
+        mlflow.log_metric("ate_train_loss",   train_loss,  step=epoch)
+        mlflow.log_metric("ate_val_loss",     val_loss,    step=epoch)
+        mlflow.log_metric("ate_val_accuracy", val_acc,     step=epoch)
+
+    mlflow.log_metric("ate_best_accuracy", best_acc)
+    mlflow.pytorch.log_model(model, "model",
+                             registered_model_name="absa-ate-distilbert")
+\end{lstlisting}
+
+L'argument \texttt{step=epoch} est ce qui permet à MLflow de tracer des \emph{courbes}
+d'apprentissage plutôt que des valeurs isolées. C'est précisément cette visualisation qui a
+rendu immédiatement lisible le surapprentissage de la génération v3.
+
+\figimg{mlflow_experiments.png}{0.95}{Interface MLflow : liste des exécutions de l'expérience ABSA-DistilBERT}{mlflowexp}
+
+\figimg{mlflow_runs_compare.png}{0.95}{Comparaison des courbes d'apprentissage entre générations}{mlflowcompare}
+
+\section{Registre de modèles et promotion}
+
+\subsection{Modèles enregistrés}
+
+L'argument \texttt{registered\_model\_name} déclenche l'inscription automatique du modèle
+au registre. Deux modèles y sont catalogués.
+
+\begin{table}[htbp]
+\centering
+\caption{État du registre de modèles MLflow}
+\label{tab:registry}
+\begin{tabular}{llc}
+\toprule
+\textbf{Modèle} & \textbf{Version} & \textbf{Stade} \\
+\midrule
+\multirow{2}{*}{\texttt{absa-ate-distilbert}} & v1 & \textbf{Production} \\
+                                              & v2 & None \\
+\midrule
+\multirow{2}{*}{\texttt{absa-asc-distilbert}} & v1 & \textbf{Production} \\
+                                              & v2 & None \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Promotion conditionnée par les métriques}
+
+La promotion vers le stade \textit{Production} n'est pas manuelle : elle est subordonnée au
+franchissement de seuils de qualité définis en amont, ce qui constitue une forme
+élémentaire de \textbf{porte de qualité} automatisée.
+
+\begin{table}[htbp]
+\centering
+\caption{Seuils de promotion vers le stade Production}
+\label{tab:seuils}
+\begin{tabular}{llcc c}
+\toprule
+\textbf{Modèle} & \textbf{Métrique} & \textbf{Seuil} & \textbf{Obtenu} & \textbf{Décision} \\
+\midrule
+ATE & F1 (seqeval) & $\geq 0{,}40$ & 0{,}8270 & \textcolor{vert}{\textbf{Promu}} \\
+ASC & Exactitude   & $\geq 0{,}65$ & 0{,}8197 & \textcolor{vert}{\textbf{Promu}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{lstlisting}[language=Python,caption={Promotion automatique conditionnée}]
+client = MlflowClient()
+if ate_test_f1 >= 0.40:
+    client.transition_model_version_stage(
+        name="absa-ate-distilbert", version=version, stage="Production")
+if asc_test_accuracy >= 0.65:
+    client.transition_model_version_stage(
+        name="absa-asc-distilbert", version=version, stage="Production")
+\end{lstlisting}
+
+\figimg{mlflow_registry.png}{0.95}{Registre de modèles MLflow et stades de déploiement}{mlflowreg}
+
+\section{Persistance et organisation du dépôt}
+
+Le serveur MLflow utilise une base SQLite comme \textit{backend store} et un répertoire
+local comme destination d'artefacts :
+
+\remarque{L'état d'exécution de MLflow (base SQLite et artefacts) est volontairement exclu
+du versionnement. Une base SQLite binaire fusionne très mal et produit des conflits
+systématiques, tandis que les artefacts pèsent plusieurs centaines de mégaoctets. Seuls le
+carnet et la configuration --- c'est-à-dire ce qui permet de \emph{reproduire}
+l'entraînement --- sont suivis par Git.}
